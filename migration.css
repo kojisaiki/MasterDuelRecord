@@ -1,0 +1,29 @@
+.migration-dialog { width: min(calc(100% - 18px), 436px); padding: 14px; }
+.migration-dialog .dialog-header { margin-bottom: 12px; }
+.migration-dialog .dialog-header h2 { font-size: 1.08rem; }
+.migration-formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.migration-formats > div { display: grid; gap: 3px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: #111926; }
+.migration-formats > div + div { border-color: #705b38; background: #29241f; }
+.migration-formats span { font-size: .78rem; color: var(--muted); }
+.migration-formats strong { font-size: 1rem; }
+.migration-formats > div:first-child strong { color: #ff9da8; }
+.migration-formats > div + div strong { color: #ffdc98; }
+.migration-format-target { display: flex; align-items: baseline; gap: 6px; }
+.migration-format-target .format-current { color: #a0e2c4; font-weight: 700; }
+.migration-message { margin: 10px 0; font-size: .9rem; line-height: 1.55; }
+.migration-dialog[data-phase="failed"] .migration-message { color: #ffb4bd; }
+.migration-dialog[data-phase="done"] .migration-message { color: #a0e2c4; }
+.migration-backup { padding: 8px 9px; border: 1px solid #3a485e; border-radius: 7px; background: #1a2536; }
+.migration-backup strong { color: #f4d69b; font-size: .85rem; }
+.migration-backup p { margin: 4px 0 0; color: #d2dced; font-size: .81rem; line-height: 1.6; }
+.migration-progress progress { display: block; width: 100%; height: 8px; accent-color: var(--accent); }
+.migration-progress ol { display: grid; gap: 5px; margin: 9px 0 0; padding: 0; list-style: none; }
+.migration-progress li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 7px; border: 1px solid var(--border); border-radius: 5px; font-size: .84rem; }
+.migration-progress li[aria-current="step"] { border-color: #a4864e; background: #2b261e; color: #ffdc98; }
+.migration-stage-state { flex: none; color: var(--muted); font-size: .75rem; }
+.migration-progress li[data-state="done"] .migration-stage-state { color: #a0e2c4; }
+.migration-progress li[data-state="failed"] .migration-stage-state { color: #ffb4bd; }
+.migration-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+.migration-actions button { min-height: 44px; padding: 0 10px; font-weight: 650; }
+.migration-actions .submit { border-color: #f9d795; background: #f1cb78; color: #25190b; }
+.migration-actions .submit:hover { background: #ffdb8f; }

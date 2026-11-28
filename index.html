@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10141d">
+  <title>Master Duel 対戦記録 | v1.0</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="stats.css">
+  <link rel="stylesheet" href="series.css">
+  <link rel="stylesheet" href="drive.css">
+  <link rel="stylesheet" href="migration.css">
+  <script src="local-google-config.js" defer></script>
+  <script src="google-config.js" defer></script>
+  <script src="google-drive.js" defer></script>
+  <script src="google-series.js" defer></script>
+  <script src="record.js" defer></script>
+  <script src="stats.js" defer></script>
+  <script src="migration.js" defer></script>
+  <script src="series.js" defer></script>
+  <script src="drive.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <p class="brand"><span class="brand-mark" aria-hidden="true"></span>Master Duel 対戦記録</p>
+      <div class="series-header">
+        <h1 id="screen-title" tabindex="-1">Google Drive に接続</h1>
+        <div class="screen-actions" id="screen-actions" hidden>
+          <button id="series-toggle" type="button" aria-controls="series-screen" aria-label="シリーズを切り替える">シリーズ</button>
+          <button id="screen-toggle" type="button" aria-controls="stats-screen" aria-expanded="false">記録確認</button>
+        </div>
+      </div>
+      <div id="drive-auth-status" class="drive-auth-status" hidden>
+        <span id="drive-auth-message" role="status"></span>
+        <button class="clear" id="drive-reauthorize" type="button">再接続</button>
+      </div>
+    </header>
+
+    <section class="series-screen" id="drive-screen" aria-labelledby="screen-title">
+      <div class="series-scroll">
+        <div class="series-panel drive-panel" id="drive-connect-panel">
+          <p>Google Drive に接続して、対戦記録を保存するフォルダを選びます。</p>
+          <div class="drive-path-box" id="drive-reconnect-path-box" hidden>
+            <span>前回の保存先</span>
+            <strong id="drive-reconnect-path"></strong>
+          </div>
+          <button class="submit series-submit" id="drive-connect" type="button">Google Drive に接続</button>
+          <p class="drive-hint"><a class="privacy-link" href="privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a></p>
+          <p class="drive-hint" id="drive-mock-hint" hidden>接続とフォルダ選択を試せるモックです。</p>
+        </div>
+
+        <div class="series-panel drive-panel" id="drive-folder-panel" hidden>
+          <p id="drive-first-help">すでにある記録フォルダか、新しい記録フォルダを作る場所を選んでください。</p>
+          <div class="drive-path-box" id="drive-current-box" hidden>
+            <span>現在の保存先</span>
+            <strong id="drive-current-path"></strong>
+          </div>
+          <div class="drive-path-box drive-preview" id="drive-preview" hidden>
+            <div class="drive-path-item">
+              <span>選んだフォルダ</span>
+              <strong id="drive-selected-path"></strong>
+            </div>
+            <div class="drive-path-item">
+              <span>実際の保存先</span>
+              <strong id="drive-preview-path"></strong>
+            </div>
+            <p id="drive-preview-action"></p>
+            <p class="drive-hint" id="drive-change-note" hidden>変更後は、選んだ保存先にあるシリーズが表示されます。</p>
+            <p class="drive-share-note" id="drive-share-note" hidden>このフォルダの共有相手が対戦記録を閲覧できる場合があります。</p>
+          </div>
+          <div class="drive-buttons">
+            <button class="submit" id="drive-confirm" type="button" hidden>この保存先を使う</button>
+            <button class="clear" id="drive-pick" type="button">フォルダを選ぶ</button>
+            <button class="clear" id="drive-cancel-preview" type="button" hidden>取り消す</button>
+            <button class="clear" id="drive-return" type="button" hidden>シリーズへ戻る</button>
+            <button class="drive-text-button" id="drive-disconnect" type="button" hidden>接続を解除する</button>
+          </div>
+        </div>
+        <p class="drive-panel drive-status" id="drive-status" role="status"></p>
+      </div>
+      <footer class="stats-footer">モック v2.1</footer>
+    </section>
+
+    <section class="series-screen" id="series-screen" aria-labelledby="screen-title" hidden>
+      <div class="series-scroll">
+        <div class="series-location">
+          <p><span>保存先</span><strong id="series-drive-path"></strong></p>
+          <button class="clear" id="drive-settings" type="button">保存先の設定</button>
+        </div>
+        <div class="series-location series-status" id="series-notice" hidden>
+          <p id="series-status" role="status"></p>
+          <button class="clear" id="series-reload" type="button" hidden>再取得</button>
+        </div>
+        <div class="series-layout">
+          <section class="series-panel" aria-labelledby="series-list-title">
+            <h2 id="series-list-title">既存のシリーズ</h2>
+            <p class="drive-hint" id="series-empty" hidden>この保存先にはまだシリーズがありません。</p>
+            <ul class="series-list" id="series-list"></ul>
+          </section>
+
+          <form class="series-panel series-create" id="series-create" aria-labelledby="series-create-title">
+            <h2 id="series-create-title">新しいシリーズ</h2>
+            <label class="series-label" for="series-name">シリーズ名</label>
+            <input id="series-name" required maxlength="60" placeholder="例：12月 ランクマ">
+            <fieldset class="series-start">
+              <legend>デッキ・カスタム項目の設定</legend>
+              <label><input type="radio" name="series-start" value="empty" checked>空の状態で作成</label>
+              <label><input type="radio" name="series-start" value="inherit">既存シリーズから設定を引き継ぐ</label>
+            </fieldset>
+            <div class="series-source" id="series-source" hidden>
+              <label class="series-label" for="series-source-select">引き継ぎ元</label>
+              <select id="series-source-select" disabled></select>
+              <p id="series-source-summary"></p>
+            </div>
+            <button class="submit series-submit" type="submit">シリーズを作成</button>
+          </form>
+        </div>
+      </div>
+      <footer class="stats-footer">モック v2.1</footer>
+    </section>
+
+    <form id="match-form" hidden>
+      <main class="form-scroll" id="form-scroll">
+        <div class="deck-row">
+          <div class="deck-field">
+            <label for="own-deck">使用デッキ</label>
+            <select id="own-deck" name="own-deck" required></select>
+          </div>
+          <button class="deck-edit" type="button" data-decks="own" aria-label="使用デッキの候補を編集" title="使用デッキの候補を編集">＋</button>
+        </div>
+
+        <fieldset class="binary coin">
+          <legend>コイン</legend>
+          <div class="choices">
+            <label><input type="radio" name="coin" value="heads" required><span>表</span></label>
+            <label><input type="radio" name="coin" value="tails" required><span>裏</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="binary turn">
+          <legend>先攻・後攻</legend>
+          <div class="choices">
+            <label><input type="radio" name="turn" value="first" required><span>先攻</span></label>
+            <label><input type="radio" name="turn" value="second" required><span>後攻</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="binary outcome">
+          <legend>勝敗</legend>
+          <div class="choices outcome-choices">
+            <label class="win"><input type="radio" name="result" value="win" required><span>勝</span></label>
+            <label class="loss"><input type="radio" name="result" value="loss" required><span>負</span></label>
+            <div class="other-results">
+              <label><input type="radio" name="result" value="draw" required><span>引き分け</span></label>
+              <label><input type="radio" name="result" value="disconnect" required><span>通信切断</span></label>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="deck-row opponent">
+          <div class="deck-field">
+            <label for="opponent-deck">相手デッキ</label>
+            <select id="opponent-deck" name="opponent-deck"></select>
+          </div>
+          <button class="deck-edit" type="button" data-decks="opponent" aria-label="相手デッキの候補を編集" title="相手デッキの候補を編集">＋</button>
+        </div>
+
+        <section class="custom-section" id="custom-section" aria-labelledby="custom-title" hidden>
+          <div class="custom-header">
+            <h2 id="custom-title">カスタム項目 <small>任意</small></h2>
+            <button class="deck-edit" id="edit-custom" type="button" aria-label="カスタム項目を編集" title="カスタム項目を編集">＋</button>
+          </div>
+          <div id="custom-fields"></div>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <div class="footer-meta">
+          <p id="status" role="status">この画面で入力をお試しいただけます</p>
+          <span title="モックアップのバージョン">モック v2.1</span>
+        </div>
+        <div class="footer-actions">
+          <button class="clear" id="clear" type="button">クリア</button>
+          <button class="submit" type="submit">登録</button>
+        </div>
+      </footer>
+    </form>
+
+    <section class="stats" id="stats-screen" aria-label="記録確認" hidden>
+      <nav class="stats-views" aria-label="集計の表示">
+        <button type="button" data-view="matchups" aria-pressed="true">対面別</button>
+        <button type="button" data-view="overview" aria-pressed="false">全体</button>
+        <button type="button" data-view="custom" aria-pressed="false">カスタム</button>
+        <button type="button" data-view="history" aria-pressed="false">履歴</button>
+      </nav>
+
+      <div class="stats-scroll" id="stats-scroll">
+        <form class="stats-filters" id="stats-filters" aria-label="対戦の絞り込み">
+          <div class="stats-filter-main">
+            <div>
+              <label for="stats-own">使用デッキ</label>
+              <select id="stats-own"></select>
+            </div>
+            <details class="stats-more">
+              <summary id="stats-filter-summary">絞り込み</summary>
+              <div class="stats-filter-extra">
+                <div>
+                  <label for="stats-opponent">相手デッキ</label>
+                  <select id="stats-opponent"></select>
+                </div>
+                <div>
+                  <label for="stats-turn">先攻・後攻</label>
+                  <select id="stats-turn">
+                    <option value="">すべて</option><option value="first">先攻</option><option value="second">後攻</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="stats-coin">コイン</label>
+                  <select id="stats-coin">
+                    <option value="">すべて</option><option value="heads">表</option><option value="tails">裏</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="stats-from">開始日</label>
+                  <input id="stats-from" type="date">
+                </div>
+                <div>
+                  <label for="stats-to">終了日</label>
+                  <input id="stats-to" type="date">
+                </div>
+                <button class="stats-reset" id="stats-reset" type="button">絞り込みをクリア</button>
+              </div>
+            </details>
+          </div>
+          <p id="stats-count" class="stats-count" role="status"></p>
+        </form>
+
+        <div class="stats-output" id="stats-output"></div>
+      </div>
+      <footer class="stats-footer">モック v2.1</footer>
+    </section>
+  </div>
+
+  <dialog class="migration-dialog" id="migration-dialog" aria-labelledby="migration-title" aria-describedby="migration-series">
+    <div class="dialog-header">
+      <div>
+        <h2 id="migration-title">シリーズの保存形式を更新</h2>
+        <p id="migration-series"></p>
+      </div>
+    </div>
+    <div class="migration-formats">
+      <div><span>更新前の形式</span><strong id="migration-from"></strong></div>
+      <div>
+        <span>更新後の形式</span>
+        <div class="migration-format-target"><strong id="migration-to"></strong><span class="format-current">最新</span></div>
+      </div>
+    </div>
+
+    <p class="migration-message" id="migration-message" role="status"></p>
+    <div class="migration-backup" id="migration-backup">
+      <strong>更新前のバックアップ</strong>
+      <p>念のため、先に Google Drive でスプレッドシートのコピーを作っておくことをおすすめします。更新前のタブも、同じファイルの中にバックアップとして残します。</p>
+    </div>
+
+    <div class="migration-progress" id="migration-progress" hidden>
+      <progress id="migration-bar" aria-label="更新の進捗"></progress>
+      <ol id="migration-steps" aria-label="更新の工程"></ol>
+    </div>
+
+    <div class="migration-actions">
+      <button class="clear" id="migration-cancel" type="button">キャンセル</button>
+      <button class="submit" id="migration-continue" type="button">更新して開く</button>
+    </div>
+  </dialog>
+
+  <dialog class="drive-picker" id="drive-picker" aria-labelledby="drive-picker-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="drive-picker-title">フォルダを選ぶ</h2>
+        <p>Google Drive のフォルダ選択モック</p>
+      </div>
+      <button class="dialog-close" id="drive-picker-close" type="button" aria-label="閉じる">×</button>
+    </div>
+    <p class="drive-picker-path" id="drive-picker-path" tabindex="-1"></p>
+    <button class="clear" id="drive-picker-up" type="button" hidden><span aria-hidden="true">←</span> 上のフォルダに戻る</button>
+    <ul class="drive-picker-list" id="drive-picker-list" aria-label="フォルダ一覧"></ul>
+    <p class="drive-hint" id="drive-picker-empty" hidden>この中にフォルダはありません。</p>
+    <p class="drive-record-note" id="drive-picker-record-note" hidden>ここには Master Duel 対戦記録ファイルがあります</p>
+    <p class="drive-picker-mode" id="drive-picker-mode"></p>
+    <button class="submit series-submit" id="drive-picker-select" type="button"></button>
+  </dialog>
+
+  <dialog id="deck-dialog" aria-labelledby="deck-dialog-title">
+    <div class="dialog-header">
+      <h2 id="deck-dialog-title"></h2>
+      <button id="close-dialog" class="dialog-close" type="button" aria-label="閉じる">×</button>
+    </div>
+    <form id="add-deck" class="add-deck">
+      <label for="new-deck">新しいデッキ名</label>
+      <div>
+        <input id="new-deck" maxlength="48" required>
+        <button type="submit">追加</button>
+      </div>
+    </form>
+    <ul id="deck-list" class="deck-list" aria-label="デッキ候補"></ul>
+  </dialog>
+
+  <dialog id="custom-dialog" aria-labelledby="custom-dialog-title" aria-describedby="custom-dialog-deck">
+    <div class="dialog-header">
+      <div>
+        <h2 id="custom-dialog-title">カスタム項目の編集</h2>
+        <p id="custom-dialog-deck"></p>
+      </div>
+      <button id="close-custom-dialog" class="dialog-close" type="button" aria-label="閉じる">×</button>
+    </div>
+    <form id="add-custom" class="add-custom">
+      <div class="custom-config">
+        <div>
+          <label for="new-custom-name">新しい項目名</label>
+          <input id="new-custom-name" maxlength="48" required>
+        </div>
+        <div>
+          <label for="new-custom-type">入力形式</label>
+          <select id="new-custom-type"></select>
+        </div>
+      </div>
+      <div id="custom-choice-group" hidden>
+        <label for="new-custom-choices">選択肢（1行に1つ）</label>
+        <textarea id="new-custom-choices" rows="3" maxlength="600"></textarea>
+      </div>
+      <button type="submit">追加</button>
+    </form>
+    <ul id="custom-list" class="deck-list" aria-label="登録済みのカスタム項目"></ul>
+  </dialog>
+</body>
+</html>
