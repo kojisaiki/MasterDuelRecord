@@ -80,8 +80,9 @@ button { color: inherit; }
   font-weight: 650;
 }
 
-.app-guide-link { color: var(--muted); font-size: .75rem; text-underline-offset: 2px; }
-.app-guide-link:hover { color: var(--accent); }
+.app-info-links { display: flex; align-items: baseline; gap: 9px; }
+.app-info-links a { color: var(--muted); font-size: .75rem; text-underline-offset: 2px; }
+.app-info-links a:hover { color: var(--accent); }
 
 .brand-mark {
   width: 9px;

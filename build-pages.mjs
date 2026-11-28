@@ -10,7 +10,8 @@ if (!config.clientId || !config.apiKey || !/^\d+$/.test(config.projectNumber ?? 
 }
 
 const files = [
-  "index.html", "guide.html", "privacy.html", "close-tab.js", "style.css", "drive.css", "series.css", "stats.css", "migration.css",
+  "index.html", "guide.html", "terms.html", "privacy.html", "close-tab.js",
+  "style.css", "drive.css", "series.css", "stats.css", "migration.css",
   "google-config.js", "google-session.js", "google-drive.js", "google-series.js", "drive.js", "series.js", "record.js",
   "stats.js", "migration.js",
 ];
