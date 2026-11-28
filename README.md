@@ -28,7 +28,7 @@ node dev-server.mjs
 
 1. リポジトリの Settings → Pages で Source に GitHub Actions を指定します。
 2. リポジトリの Actions 変数に `GOOGLE_CLIENT_ID` と `GOOGLE_PROJECT_NUMBER` を設定し、Actions secret に `GOOGLE_PICKER_API_KEY` を設定します。API キーは配信されたブラウザ用ファイルに含まれるため、Google Cloud の参照元・API 制限が適用される設定を使います。
-3. Actions の「Deploy GitHub Pages」を実行します。公開 URL でフォルダ選択から保存・読み戻しまで試します。
+3. PR が `main` にマージされると「Deploy GitHub Pages」が自動で実行されます。手動で再配信する場合は Actions で同じワークフローを選び、`main` で実行します。公開 URL でフォルダ選択から保存・読み戻しまで試します。
 4. 一般公開にあたり、公開した `privacy.html` の URL を Google Auth Platform のプライバシーポリシーに登録します。
 
 [GitHub Pages のカスタムワークフロー](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
