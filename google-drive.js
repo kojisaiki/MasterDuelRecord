@@ -9,7 +9,23 @@ const googleDrive = (() => {
   let access = null;
   let expiresAt = 0;
   let account = null;
+  let sessionId = null;
   let ready;
+  let storageQueue = Promise.resolve();
+
+  function withStorage(operation) {
+    const next = storageQueue.then(operation);
+    storageQueue = next.catch(() => {});
+    return next;
+  }
+
+  function expire() {
+    const id = sessionId;
+    access = null;
+    sessionId = null;
+    if (id) void withStorage(() => googleSession.clear(id)).catch(() => {});
+    document.dispatchEvent(new Event("drive:expired"));
+  }
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -33,7 +49,7 @@ const googleDrive = (() => {
 
   function getToken() {
     if (access && Date.now() < expiresAt) return access;
-    document.dispatchEvent(new Event("drive:expired"));
+    expire();
     throw new Error("Google Drive に再接続してください。");
   }
 
@@ -55,10 +71,7 @@ const googleDrive = (() => {
       throw new Error("Google Drive との通信が途切れました。もう一度お試しください。");
     }
     if (!response.ok) {
-      if (response.status === 401 && access === token) {
-        access = null;
-        document.dispatchEvent(new Event("drive:expired"));
-      }
+      if (response.status === 401 && access === token) expire();
       const error = new Error(response.status === 401
         ? "Google Drive に再接続してください。"
         : "Google API の操作に失敗しました（" + response.status + "）。時間をおいて再試行してください。");
@@ -70,6 +83,22 @@ const googleDrive = (() => {
 
   const drive = (path, options) => request("https://www.googleapis.com/drive/v3/", path, options);
   const sheets = (path, options) => request("https://sheets.googleapis.com/v4/", path, options);
+
+  async function accountFor(token) {
+    const { user } = await drive("about", {
+      query: { fields: "user(permissionId)" }, authorization: token,
+    });
+    return user?.permissionId;
+  }
+
+  function activate(session) {
+    access = session.access;
+    expiresAt = session.expiresAt;
+    account = session.account;
+    sessionId = session.id;
+    document.dispatchEvent(new Event("drive:authorized"));
+    return account;
+  }
 
   async function connect(expectedId) {
     const token = await new Promise((resolve, reject) => {
@@ -85,22 +114,44 @@ const googleDrive = (() => {
       });
       client.requestAccessToken({ prompt: expectedId ? "" : "select_account" });
     });
-    const { user } = await drive("about", {
-      query: { fields: "user(permissionId)" }, authorization: token.access_token,
-    });
-    if (!user?.permissionId || (expectedId && user.permissionId !== expectedId)) {
+    const expiry = Date.now() + Number(token.expires_in) * 1000 - 15000;
+    const user = await accountFor(token.access_token);
+    if (!user || (expectedId && user !== expectedId)) {
       throw new Error("保存先を設定したときと同じ Google アカウントを選んでください。");
     }
-    access = token.access_token;
-    expiresAt = Date.now() + Number(token.expires_in) * 1000 - 15000;
-    account = user.permissionId;
-    document.dispatchEvent(new Event("drive:authorized"));
-    return account;
+    if (!(expiry > Date.now())) throw new Error("Google Drive の接続期限を確認できませんでした。");
+    return activate({ access: token.access_token, expiresAt: expiry, account: user, id: crypto.randomUUID() });
   }
 
-  function disconnect() {
+  async function restore() {
+    const saved = await withStorage(googleSession.restore).catch(() => null);
+    if (!saved) return null;
+    try {
+      if (await accountFor(saved.access) === saved.account && saved.keepUntil > Date.now()) return activate(saved);
+    } catch (error) {
+      if (error.status !== 401) throw error;
+    }
+    await withStorage(() => googleSession.clear(saved.id)).catch(() => {});
+    return null;
+  }
+
+  async function remember() {
+    const choice = googleSession.preference();
+    const session = { access, expiresAt, account, id: sessionId };
+    try {
+      await withStorage(() => session.access ? googleSession.save(session, choice) : googleSession.clear());
+      return true;
+    } catch {
+      return choice === "off";
+    }
+  }
+
+  async function disconnect() {
     access = null;
     account = null;
+    sessionId = null;
+    googleSession.preference("off");
+    await withStorage(() => googleSession.clear());
   }
 
   function pickFolder() {
@@ -217,6 +268,6 @@ const googleDrive = (() => {
     }
   }
 
-  return { configured, prepare, connect, disconnect, pickFolder, folder, recordFolder, savedLocation,
+  return { configured, prepare, connect, restore, remember, disconnect, pickFolder, folder, recordFolder, savedLocation,
     isShared, drive, sheets, sheetsMime, appProperty, children, createFile };
 })();

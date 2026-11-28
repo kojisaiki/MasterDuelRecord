@@ -11,7 +11,7 @@ if (!config.clientId || !config.apiKey || !/^\d+$/.test(config.projectNumber ?? 
 
 const files = [
   "index.html", "privacy.html", "style.css", "drive.css", "series.css", "stats.css", "migration.css",
-  "google-config.js", "google-drive.js", "google-series.js", "drive.js", "series.js", "record.js",
+  "google-config.js", "google-session.js", "google-drive.js", "google-series.js", "drive.js", "series.js", "record.js",
   "stats.js", "migration.js",
 ];
 const output = new URL("./dist/", import.meta.url);

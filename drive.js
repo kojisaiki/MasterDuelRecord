@@ -42,6 +42,7 @@
   const accessStatus = byId("drive-auth-status");
   const accessMessage = byId("drive-auth-message");
   const reauthorize = byId("drive-reauthorize");
+  const retentionControls = [byId("drive-retention-before"), byId("drive-retention-after")];
 
   let connected = false;
   let savedFolder = null;
@@ -104,6 +105,7 @@
     cancelPreview.hidden = !candidate;
     returnButton.hidden = !savedFolder || Boolean(candidate);
     disconnectButton.hidden = returnButton.hidden;
+    byId("drive-retention-settings").hidden = mockMode || returnButton.hidden;
   }
 
   function openSeries() {
@@ -141,7 +143,8 @@
   async function perform(message, operation) {
     if (working) return;
     working = true;
-    const buttons = [connectButton, pickButton, confirmButton, cancelPreview, returnButton, disconnectButton];
+    const buttons = [connectButton, pickButton, confirmButton, cancelPreview, returnButton, disconnectButton,
+      ...retentionControls];
     for (const button of buttons) button.disabled = true;
     status.textContent = message;
     try {
@@ -155,30 +158,47 @@
     }
   }
 
+  async function useConnection(id) {
+    accountId = id;
+    connected = true;
+    candidate = null;
+    savedFolder = null;
+    const last = googleDrive.savedLocation();
+    if (last) {
+      try {
+        savedFolder = await googleDrive.folder(last);
+        if (savedFolder.record && savedFolder.writable) {
+          openSeries();
+          return;
+        }
+      } catch (error) {
+        if (![403, 404].includes(error.status)) {
+          connected = false;
+          renderDrive();
+          throw error;
+        }
+      }
+      savedFolder = null;
+      status.textContent = "前回の保存先を利用できません。保存先を選び直してください。";
+    }
+    renderDrive();
+  }
+
+  function accessNotice(message, canReconnect) {
+    accessMessage.textContent = message;
+    reauthorize.hidden = !canReconnect;
+    accessStatus.hidden = !message;
+  }
+
+  async function rememberConnection() {
+    if (!await googleDrive.remember()) accessNotice("このブラウザでは接続を保持できませんでした。", false);
+  }
+
   function connectLive() {
     perform("Google Drive に接続しています。", async () => {
-      accountId = await googleDrive.connect();
-      connected = true;
-      savedFolder = null;
-      const last = googleDrive.savedLocation();
-      if (last) {
-        try {
-          savedFolder = await googleDrive.folder(last);
-          if (savedFolder.record && savedFolder.writable) {
-            openSeries();
-            return;
-          }
-        } catch (error) {
-          if (![403, 404].includes(error.status)) {
-            connected = false;
-            renderDrive();
-            throw error;
-          }
-        }
-        savedFolder = null;
-        status.textContent = "前回の保存先を利用できません。保存先を選び直してください。";
-      }
-      renderDrive();
+      const id = await googleDrive.connect();
+      await rememberConnection();
+      await useConnection(id);
     });
   }
 
@@ -254,13 +274,38 @@
   });
   returnButton.addEventListener("click", openSeries);
   disconnectButton.addEventListener("click", () => {
+    if (!mockMode) {
+      perform("接続を解除しています。", async () => {
+        connected = false;
+        accessNotice("", false);
+        renderDrive();
+        for (const control of retentionControls) control.value = "off";
+        await googleDrive.disconnect();
+      });
+      return;
+    }
     connected = false;
-    if (!mockMode) googleDrive.disconnect();
     renderDrive();
     connectButton.focus();
   });
 
   if (!mockMode) {
+    const choices = [
+      ["保持しない", "off"],
+      ["15分間", "15"],
+      ["30分間", "30"],
+      ["Google の有効期限まで", "google"],
+    ];
+    byId("drive-retention-login").hidden = false;
+    for (const control of retentionControls) {
+      control.replaceChildren(...choices.map(([label, value]) => new Option(label, value)));
+      control.value = googleSession.preference();
+      control.addEventListener("change", () => {
+        const choice = googleSession.preference(control.value);
+        for (const input of retentionControls) input.value = choice;
+        if (connected) perform("接続の保持期間を更新しています。", rememberConnection);
+      });
+    }
     connectButton.disabled = true;
     if (!googleDrive.configured) {
       status.textContent = "Google Cloud の接続設定を入力すると、Google Drive に接続できます。";
@@ -268,23 +313,23 @@
       status.textContent = "Google Drive へ接続するには、localhost または公開サイトで開いてください。";
     } else {
       status.textContent = "Google Drive の接続を準備しています。";
-      googleDrive.prepare().then(() => {
-        status.textContent = "";
-        connectButton.disabled = false;
-      }).catch(() => {
+      googleDrive.prepare().then(() => perform("保存した接続を確認しています。", async () => {
+        const id = await googleDrive.restore();
+        if (id) await useConnection(id);
+      })).catch(() => {
         status.textContent = "Google の接続ライブラリを読み込めませんでした。ページを開き直してください。";
       });
     }
     document.addEventListener("drive:expired", () => {
       if (!connected) return;
-      accessMessage.textContent = "Google Drive の接続期限が切れました。";
-      accessStatus.hidden = false;
+      accessNotice("Google Drive の接続期限が切れました。", true);
     });
-    document.addEventListener("drive:authorized", () => { accessStatus.hidden = true; });
+    document.addEventListener("drive:authorized", () => accessNotice("", false));
     reauthorize.addEventListener("click", async () => {
       reauthorize.disabled = true;
       try {
         await googleDrive.connect(accountId);
+        await rememberConnection();
       } catch (error) {
         accessMessage.textContent = error.message;
       } finally {

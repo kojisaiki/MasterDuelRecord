@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10141d">
-  <title>Master Duel 対戦記録 | v1.0</title>
+  <title>Master Duel 対戦記録 | v1.1</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="stats.css">
   <link rel="stylesheet" href="series.css">
@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="migration.css">
   <script src="local-google-config.js" defer></script>
   <script src="google-config.js" defer></script>
+  <script src="google-session.js" defer></script>
   <script src="google-drive.js" defer></script>
   <script src="google-series.js" defer></script>
   <script src="record.js" defer></script>
@@ -45,6 +46,11 @@
             <span>前回の保存先</span>
             <strong id="drive-reconnect-path"></strong>
           </div>
+          <div class="drive-retention" id="drive-retention-login" hidden>
+            <label for="drive-retention-before">このブラウザで接続を保持</label>
+            <select id="drive-retention-before"></select>
+            <p class="drive-hint">保持期間中は、再読み込みやブラウザを開き直したときに保存先へ戻れます。</p>
+          </div>
           <button class="submit series-submit" id="drive-connect" type="button">Google Drive に接続</button>
           <p class="drive-hint"><a class="privacy-link" href="privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a></p>
           <p class="drive-hint" id="drive-mock-hint" hidden>接続とフォルダ選択を試せるモックです。</p>
@@ -68,6 +74,10 @@
             <p id="drive-preview-action"></p>
             <p class="drive-hint" id="drive-change-note" hidden>変更後は、選んだ保存先にあるシリーズが表示されます。</p>
             <p class="drive-share-note" id="drive-share-note" hidden>このフォルダの共有相手が対戦記録を閲覧できる場合があります。</p>
+          </div>
+          <div class="drive-retention" id="drive-retention-settings" hidden>
+            <label for="drive-retention-after">このブラウザで接続を保持</label>
+            <select id="drive-retention-after"></select>
           </div>
           <div class="drive-buttons">
             <button class="submit" id="drive-confirm" type="button" hidden>この保存先を使う</button>

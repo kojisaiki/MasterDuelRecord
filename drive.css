@@ -1,6 +1,8 @@
 .drive-panel { max-width: 464px; margin-inline: auto; }
 .drive-panel > p:first-child { margin: 0; line-height: 1.6; }
 .drive-hint { margin: 8px 0 0; color: var(--muted); font-size: .81rem; line-height: 1.5; }
+.drive-retention { margin-top: 12px; }
+.drive-retention label { display: block; margin-bottom: 4px; color: #d8e0ed; font-size: .875rem; font-weight: 650; }
 .privacy-link { color: #e9d1a1; }
 .drive-status { margin-block: 8px 0; color: #f5cf91; font-size: .86rem; }
 .drive-auth-status { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; color: #f5cf91; font-size: .84rem; }
