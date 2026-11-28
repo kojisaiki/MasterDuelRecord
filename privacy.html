@@ -5,11 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>プライバシーポリシー | Master Duel 対戦記録</title>
   <link rel="stylesheet" href="style.css">
+  <script src="close-tab.js" defer></script>
 </head>
 <body>
-  <main class="privacy-page">
-    <a href="./">Master Duel 対戦記録に戻る</a>
-    <h1>プライバシーポリシー</h1>
+  <main class="info-page">
+    <header class="info-header">
+      <h1>プライバシーポリシー</h1>
+      <button class="info-close" id="close-tab" type="button" hidden>閉じる</button>
+    </header>
+    <p class="info-close-hint" id="close-tab-hint" role="status" hidden>ブラウザのタブを閉じてください。</p>
 
     <h2>Google アカウントと Drive へのアクセス</h2>
     <p>Master Duel 対戦記録は、Google Drive の <code>drive.file</code> 権限を使います。アプリで選んだフォルダと、アプリが作成または利用を許可されたファイルを対象に、シリーズや対戦の記録を読み書きします。</p>

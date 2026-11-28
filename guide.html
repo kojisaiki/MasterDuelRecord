@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>このアプリの使い方 | Master Duel 対戦記録</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="close-tab.js" defer></script>
+</head>
+<body>
+  <main class="info-page">
+    <header class="info-header">
+      <h1>このアプリの使い方</h1>
+      <button class="info-close" id="close-tab" type="button" hidden>閉じる</button>
+    </header>
+    <p class="info-close-hint" id="close-tab-hint" role="status" hidden>ブラウザのタブを閉じてください。</p>
+    <p>遊戯王 Master Duel の対戦結果を記録し、使用デッキや先攻・後攻ごとの成績を振り返るアプリです。記録は自分の Google Drive に保存されます。</p>
+    <nav class="guide-links" aria-label="このページの目次">
+      <a href="#series">シリーズとは</a>
+      <a href="#setup">最初の設定</a>
+      <a href="#record">対戦を記録</a>
+      <a href="#review">成績を確認</a>
+    </nav>
+
+    <section id="series" aria-labelledby="guide-series-title">
+      <h2 id="guide-series-title">シリーズとは</h2>
+      <p>シリーズは、対戦をまとめて記録・集計する単位です。「12月 ランクマ」や「デュエリストカップ」のように、期間やイベントで分けると振り返りやすくなります。1シリーズにつき、Google スプレッドシートを1つ使います。</p>
+      <p>新しいシリーズは空の状態から作るか、以前のシリーズから使用デッキ・相手デッキ・カスタム項目の設定を引き継げます。新しいシリーズの対戦数は0戦から始まります。</p>
+    </section>
+
+    <section id="setup" aria-labelledby="guide-setup-title">
+      <h2 id="guide-setup-title">最初の設定</h2>
+      <ol>
+        <li>「Google Drive に接続」を押し、使う Google アカウントを選びます。次回も同じブラウザで接続を保持したい場合は、接続前に保持期間を選べます。</li>
+        <li>Google のフォルダ選択画面で保存先に使う場所を選びます。アプリに戻ったら、選んだフォルダと実際の保存先を確認して確定します。</li>
+        <li>記録するシリーズを作成するか、一覧から既存のシリーズを選びます。</li>
+      </ol>
+    </section>
+
+    <section id="record" aria-labelledby="guide-record-title">
+      <h2 id="guide-record-title">対戦を記録する</h2>
+      <ol>
+        <li>使用デッキを選びます。候補の追加や編集は、使用デッキ・相手デッキそれぞれの右にある「＋」からできます。</li>
+        <li>コインの表裏、先攻・後攻、勝敗を選びます。勝敗欄には「引き分け」と「通信切断」もあります。相手デッキが分からないときは、未選択のまま登録できます。</li>
+        <li>必要ならカスタム項目に回答し、「登録」を押します。日時も自動で記録します。「クリア」や登録のあとには、使用デッキが次の入力に残ります。</li>
+      </ol>
+      <p>たとえば、ウィッチクラフトを使った試合で「クロウリーを素引きした」を残したいときは、そのデッキを選んで「カスタム項目」右の「＋」から項目を追加します。</p>
+    </section>
+
+    <section id="review" aria-labelledby="guide-review-title">
+      <h2 id="guide-review-title">対戦の成績を確認する</h2>
+      <p>右上の「記録確認」から、表示を切り替えられます。</p>
+      <ul>
+        <li><strong>対面別</strong>で、使用デッキと相手デッキの組み合わせごとに、先攻・後攻の勝率と試合数を見られます。</li>
+        <li><strong>全体</strong>で、シリーズの勝敗と先攻率、コイン表率を確認できます。</li>
+        <li><strong>カスタム</strong>で、項目の回答ごとに勝率を比較できます。<strong>履歴</strong>では1戦ずつ確認できます。</li>
+      </ul>
+      <p>期間・デッキ・先攻後攻・コインで絞り込めます。勝率は「勝数 ÷（勝数＋負数）」で計算し、引き分けと通信切断は別に数えます。</p>
+    </section>
+  </main>
+</body>
+</html>
