@@ -150,24 +150,21 @@
           <button class="deck-edit" type="button" data-decks="own" aria-label="使用デッキの候補を編集" title="使用デッキの候補を編集">＋</button>
         </div>
 
-        <fieldset class="binary coin">
-          <legend>コイン</legend>
+        <fieldset class="binary coin" aria-label="コイン">
           <div class="choices">
             <label><input type="radio" name="coin" value="heads" required><span>表</span></label>
             <label><input type="radio" name="coin" value="tails" required><span>裏</span></label>
           </div>
         </fieldset>
 
-        <fieldset class="binary turn">
-          <legend>先攻・後攻</legend>
+        <fieldset class="binary turn" aria-label="先攻・後攻">
           <div class="choices">
             <label><input type="radio" name="turn" value="first" required><span>先攻</span></label>
             <label><input type="radio" name="turn" value="second" required><span>後攻</span></label>
           </div>
         </fieldset>
 
-        <fieldset class="binary outcome">
-          <legend>勝敗</legend>
+        <fieldset class="binary outcome" aria-label="勝敗">
           <div class="choices outcome-choices">
             <label class="win"><input type="radio" name="result" value="win" required><span>勝</span></label>
             <label class="loss"><input type="radio" name="result" value="loss" required><span>負</span></label>
