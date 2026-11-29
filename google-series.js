@@ -30,6 +30,15 @@ const googleSeries = (() => {
     };
   }
 
+  function matchFromRow([id, timestamp, ownDeck, coin, turn, result, opponentDeck, custom]) {
+    return { id, timestamp, ownDeck, coin, turn, result, opponentDeck: opponentDeck || null,
+      custom: JSON.parse(custom ?? "{}") };
+  }
+
+  function matchAnswers(match) {
+    return [match.coin, match.turn, match.result, match.opponentDeck || "", JSON.stringify(match.custom)];
+  }
+
   function replaceRows(id, rows) {
     return {
       updateCells: {
@@ -121,10 +130,10 @@ const googleSeries = (() => {
       (customFields[deckId] ??= []).push({ id, label, type, options: JSON.parse(options ?? "[]"), archived: archived === true });
     }
     const parsed = new Map();
-    for (const [id, timestamp, ownDeck, coin, turn, result, opponentDeck, custom] of matches) {
+    for (const row of matches) {
+      const [id] = row;
       if (!id || parsed.has(id)) continue;
-      parsed.set(id, { id, timestamp, ownDeck, coin, turn, result, opponentDeck: opponentDeck || null,
-        custom: JSON.parse(custom ?? "{}") });
+      parsed.set(id, matchFromRow(row));
     }
     return { decks: { own, opponent }, customFields, matches: [...parsed.values()] };
   }
@@ -140,12 +149,47 @@ const googleSeries = (() => {
 
   async function saveMatch(entry, match, retry) {
     if (retry && await matchExists(entry, match.id)) return;
-    const { id, timestamp, ownDeck, coin, turn, result, opponentDeck, custom } = match;
-    const row = toRow([id, timestamp, ownDeck, coin, turn, result, opponentDeck || "", JSON.stringify(custom)]);
+    const row = toRow([match.id, match.timestamp, match.ownDeck, ...matchAnswers(match)]);
     await update(entry.id, [
       { appendCells: { sheetId: sheetId.Matches, rows: [row], fields: "userEnteredValue" } },
     ]);
   }
 
-  return { list, create, read, saveSettings, saveMatch };
+  async function changeMatch(entry, original, replacement) {
+    const change = async () => {
+      const { values = [] } = await googleDrive.sheets(valuesPath(entry.id, "Matches!A:H"), {
+        query: { valueRenderOption: "UNFORMATTED_VALUE" },
+      });
+      if (!headers.Matches.every((column, index) => column === values[0]?.[index])) {
+        throw new Error("スプレッドシートの Matches タブの形式を確認できません。");
+      }
+      const indexes = [];
+      for (let index = 1; index < values.length; index += 1) {
+        if (values[index][0] === original.id) indexes.push(index);
+      }
+      if (!indexes.length && !replacement) return;
+      if (indexes.length !== 1) {
+        throw new Error("対象の対戦を特定できません。ページを再読み込みして、対戦履歴を確認してください。");
+      }
+
+      const [rowIndex] = indexes;
+      const current = matchFromRow(values[rowIndex]);
+      if (replacement && JSON.stringify(current) === JSON.stringify(replacement)) return;
+      if (JSON.stringify(current) !== JSON.stringify(original)) {
+        throw new Error("この対戦は別の画面で変更されています。ページを再読み込みして、対戦履歴を確認してください。");
+      }
+
+      // Clear the record without shifting other rows or touching columns outside Matches.
+      const range = { sheetId: sheetId.Matches, startRowIndex: rowIndex, endRowIndex: rowIndex + 1,
+        startColumnIndex: replacement ? 3 : 0, endColumnIndex: headers.Matches.length };
+      await update(entry.id, [{ updateCells: {
+        range, rows: replacement ? [toRow(matchAnswers(replacement))] : [], fields: "userEnteredValue",
+      } }]);
+    };
+
+    if (navigator.locks) await navigator.locks.request("match-history:" + entry.id, change);
+    else await change();
+  }
+
+  return { list, create, read, saveSettings, saveMatch, changeMatch };
 })();

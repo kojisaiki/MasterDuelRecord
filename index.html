@@ -255,9 +255,51 @@
 
         <div class="stats-output" id="stats-output"></div>
       </div>
+      <p class="stats-history-status" id="history-status" role="status"></p>
       <footer class="stats-footer">モック v2.1</footer>
     </section>
   </div>
+
+  <dialog class="history-dialog" id="history-dialog" aria-labelledby="history-dialog-title">
+    <header class="dialog-header">
+      <h2 id="history-dialog-title" tabindex="-1">対戦の詳細</h2>
+      <button class="dialog-close" id="history-close" type="button" aria-label="閉じる">×</button>
+    </header>
+    <div class="history-summary" id="history-summary"></div>
+    <div id="history-detail">
+      <section class="history-custom" id="history-custom-detail" aria-labelledby="history-custom-detail-title" hidden>
+        <h3 id="history-custom-detail-title">カスタム項目</h3>
+        <dl id="history-custom-answers"></dl>
+      </section>
+      <div class="history-actions">
+        <button class="history-delete-link" id="history-ask-delete" type="button">削除</button>
+        <button class="submit" id="history-open-edit" type="button">編集する</button>
+      </div>
+    </div>
+    <form id="history-edit" hidden>
+      <div id="history-edit-choices"></div>
+      <div class="deck-field">
+        <label for="history-opponent">相手デッキ</label>
+        <select id="history-opponent" name="opponent"></select>
+      </div>
+      <section class="history-custom" id="history-custom-edit" aria-labelledby="history-custom-edit-title" hidden>
+        <h3 id="history-custom-edit-title">カスタム項目</h3>
+        <div id="history-custom-controls"></div>
+      </section>
+      <div class="history-actions">
+        <button id="history-cancel-edit" type="button">キャンセル</button>
+        <button class="submit" type="submit">変更を保存</button>
+      </div>
+    </form>
+    <div id="history-delete" hidden>
+      <p class="history-delete-note">この対戦を履歴と集計から削除します。削除後は元に戻せません。</p>
+      <div class="history-actions">
+        <button id="history-cancel-delete" type="button">キャンセル</button>
+        <button class="history-delete-confirm" id="history-confirm-delete" type="button">削除する</button>
+      </div>
+    </div>
+    <p class="history-message" id="history-message" role="status" tabindex="-1"></p>
+  </dialog>
 
   <dialog class="migration-dialog" id="migration-dialog" aria-labelledby="migration-title" aria-describedby="migration-series">
     <div class="dialog-header">

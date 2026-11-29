@@ -92,16 +92,15 @@ function readCustomFields() {
   const values = new FormData(form);
   const answers = {};
   for (const field of activeCustomFields()) {
-    const name = "custom-" + field.id;
-    if (field.type === "multiple") {
-      answers[field.id] = values.getAll(name);
-    } else if (field.type === "checkbox") {
-      answers[field.id] = values.has(name);
-    } else {
-      answers[field.id] = values.get(name) || null;
-    }
+    answers[field.id] = readCustomAnswer(values, field, "custom-" + field.id);
   }
   return answers;
+}
+
+function readCustomAnswer(values, field, name) {
+  if (field.type === "multiple") return values.getAll(name);
+  if (field.type === "checkbox") return values.has(name);
+  return values.get(name) || null;
 }
 
 function changeActiveDeck(selected) {
@@ -111,19 +110,20 @@ function changeActiveDeck(selected) {
   renderCustomFields();
 }
 
-function customControl(field, answer) {
-  const name = "custom-" + field.id;
+function customControl(field, answer, { prefix = "custom-", allowUnanswered = false } = {}) {
+  const name = prefix + field.id;
   if (field.type === "multiple" || field.type === "radio") {
     const group = element("fieldset", "custom-entry");
     const options = element("div", "custom-options");
-    for (const option of field.options) {
+    const choices = allowUnanswered && field.type === "radio" ? ["", ...field.options] : field.options;
+    for (const option of choices) {
       const label = element("label", "check-option");
       const input = element("input");
       input.type = field.type === "radio" ? "radio" : "checkbox";
       input.name = name;
       input.value = option;
-      input.checked = field.type === "radio" ? answer === option : Boolean(answer?.includes(option));
-      label.append(input, option);
+      input.checked = field.type === "radio" ? (answer ?? "") === option : Boolean(answer?.includes(option));
+      label.append(input, option || "未回答");
       options.append(label);
     }
     group.append(element("legend", "", field.label), options);
@@ -140,6 +140,7 @@ function customControl(field, answer) {
   if (field.type === "checkbox") {
     input.type = "checkbox";
     input.checked = Boolean(answer);
+    input.indeterminate = allowUnanswered && answer == null;
     const option = element("label", "check-option");
     option.append(input, field.label);
     entry.append(option);

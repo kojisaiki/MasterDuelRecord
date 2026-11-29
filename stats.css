@@ -101,21 +101,59 @@
 .stats-custom-picker { margin-top: 8px; }
 .stats-history { display: grid; gap: 5px; padding: 0; margin: 8px 0 0; list-style: none; }
 .stats-history li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 8px;
-  align-items: center;
-  padding: 8px;
+  overflow: hidden;
   border: 1px solid #2b374b;
   border-radius: 7px;
   background: #151d2a;
 }
+.stats-history button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.stats-history button:hover { background: #1e293b; }
+.stats-history button:focus-visible { outline-offset: -3px; }
 .stats-history strong { font-size: .88rem; overflow-wrap: anywhere; }
 .stats-history small { grid-column: 1 / -1; color: var(--muted); }
+.history-arrow { color: var(--accent); font-size: 1.15rem; line-height: 1; }
 .stats-result { padding: 3px 6px; border-radius: 4px; background: #303c50; font-size: .78rem; }
 .stats-result[data-result="win"] { background: #712d3a; }
 .stats-result[data-result="loss"] { background: #25477e; }
 .stats-footer { padding: 5px 15px; border-top: 1px solid #2b374b; color: var(--muted); text-align: right; font-size: .75rem; }
+.stats-history-status { margin: 0; color: #a0e2c4; font-size: .82rem; }
+.stats-history-status:not(:empty) { padding: 6px 15px; }
+
+.history-dialog { padding: 14px; }
+.history-dialog .dialog-header { align-items: start; gap: 8px; }
+.history-dialog h2:focus, .history-message:focus { outline: none; }
+.history-summary { padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px; background: #111824; }
+.history-summary time, .history-summary strong { display: block; overflow-wrap: anywhere; }
+.history-summary time, .history-summary p { color: var(--muted); font-size: .84rem; }
+.history-summary strong { margin-top: 3px; }
+.history-summary p { margin: 4px 0 0; }
+.history-summary .stats-result { display: inline-block; margin-right: 6px; color: #f2f4f8; }
+#history-edit .deck-field { margin-top: 9px; }
+.history-custom { margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--border); }
+.history-custom h3 { margin: 0 0 6px; font-size: .93rem; }
+.history-custom dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; margin: 0; font-size: .85rem; }
+.history-custom dt { color: var(--muted); overflow-wrap: anywhere; }
+.history-custom dd { margin: 0; overflow-wrap: anywhere; }
+.history-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.history-actions button { min-height: 44px; padding: 0 10px; font-weight: 700; }
+.history-actions .submit { border-color: #f9d795; background: #f1cb78; }
+.history-actions .submit:hover { background: #ffdb8f; }
+.history-delete-link { margin-right: auto; color: #ffc0c8; }
+.history-actions .history-delete-confirm { border-color: #c65d71; background: #8d3143; color: #fff; }
+.history-actions .history-delete-confirm:hover { background: #a83c50; }
+.history-delete-note, .history-message { font-size: .86rem; line-height: 1.5; }
+.history-delete-note, .history-message:not(:empty) { margin: 10px 0 0; }
+.history-message { margin: 0; color: var(--accent); }
 
 @media (min-width: 800px) {
   .stats-views { grid-template-columns: repeat(4, 110px); padding-inline: 18px; }
