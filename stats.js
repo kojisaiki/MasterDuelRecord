@@ -15,6 +15,22 @@
   const filterTo = document.querySelector("#stats-to");
   const count = document.querySelector("#stats-count");
   const output = document.querySelector("#stats-output");
+  const historyStatus = document.querySelector("#history-status");
+  const historyDialog = document.querySelector("#history-dialog");
+  const historyTitle = document.querySelector("#history-dialog-title");
+  const historySummary = document.querySelector("#history-summary");
+  const historyDetail = document.querySelector("#history-detail");
+  const historyEditor = document.querySelector("#history-edit");
+  const historyDelete = document.querySelector("#history-delete");
+  const historyMessage = document.querySelector("#history-message");
+  const historyClose = document.querySelector("#history-close");
+  const historyEditButton = document.querySelector("#history-open-edit");
+  const historyDeleteButton = document.querySelector("#history-ask-delete");
+  const historyCancelDelete = document.querySelector("#history-cancel-delete");
+  const editOpponent = document.querySelector("#history-opponent");
+  const editCustom = document.querySelector("#history-custom-controls");
+  const editableKeys = ["coin", "turn", "result"];
+  const editPrefix = "history-custom-";
   const unknown = "unknown";
   const resultLabels = { win: "勝", loss: "負", draw: "引き分け", disconnect: "通信切断" };
   const turnLabels = { first: "先攻", second: "後攻" };
@@ -25,6 +41,17 @@
   const filterDate = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" });
   let view = "matchups";
   let customKey = "";
+  let selectedMatch;
+  let savingHistory = false;
+
+  document.querySelector("#history-edit-choices").append(
+    ...Array.from(form.querySelectorAll(".binary"), (group) => {
+      const copy = group.cloneNode(true);
+      copy.prepend(element("legend", "", group.getAttribute("aria-label")));
+      copy.removeAttribute("aria-label");
+      return copy;
+    }),
+  );
 
   function deckName(group, id) {
     if (group === "opponent" && id === unknown) return "不明";
@@ -192,27 +219,178 @@
     container.replaceChildren(element("p", "stats-note", note), table("", ["回答", "対戦数", "勝率"], rows));
   }
 
-  function renderHistory(records) {
+  function historyResult(match) {
+    const result = element("span", "stats-result", resultLabels[match.result]);
+    result.dataset.result = match.result;
+    return result;
+  }
+
+  function matchupLabel(match) {
+    return deckName("own", match.ownDeck) + " vs " + deckName("opponent", match.opponentDeck ?? unknown);
+  }
+
+  function historyFields(match) {
+    return (customFields[match.ownDeck] ?? []).filter((field) =>
+      !field.archived || Object.hasOwn(match.custom, field.id));
+  }
+
+  function showHistoryPanel(panel) {
+    historyTitle.textContent = {
+      detail: "対戦の詳細", edit: "対戦記録を編集", delete: "対戦記録を削除しますか？",
+    }[panel];
+    const time = element("time", "", historyTime.format(Date.parse(selectedMatch.timestamp)));
+    time.dateTime = selectedMatch.timestamp;
+    const title = panel === "edit" ? "使用デッキ " + deckName("own", selectedMatch.ownDeck) : matchupLabel(selectedMatch);
+    historySummary.replaceChildren(time, element("strong", "", title));
+    if (panel !== "edit") {
+      const details = element("p");
+      details.append(historyResult(selectedMatch), turnLabels[selectedMatch.turn] + " · コイン" + coinLabels[selectedMatch.coin]);
+      historySummary.append(details);
+    }
+    if (panel === "detail") {
+      const fields = historyFields(selectedMatch);
+      document.querySelector("#history-custom-detail").hidden = fields.length === 0;
+      const answers = document.querySelector("#history-custom-answers");
+      answers.replaceChildren();
+      for (const field of fields) {
+        const answer = selectedMatch.custom[field.id];
+        const label = field.type === "text" && answer ? answer : answerLabels(field, answer).join("、");
+        answers.append(element("dt", "", field.label), element("dd", "", label));
+      }
+    }
+    historyDetail.hidden = panel !== "detail";
+    historyEditor.hidden = panel !== "edit";
+    historyDelete.hidden = panel !== "delete";
+    historyMessage.textContent = "";
+    historyDialog.scrollTop = 0;
+  }
+
+  function renderHistory(records, focusMatch) {
     const list = element("ul", "stats-history");
     const recent = [...records].reverse().sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+    let target;
     for (const match of recent) {
       const item = element("li");
-      const opponent = deckName("opponent", match.opponentDeck ?? unknown);
-      const result = element("span", "stats-result", resultLabels[match.result]);
-      result.dataset.result = match.result;
+      const button = element("button");
+      button.type = "button";
+      button.setAttribute("aria-haspopup", "dialog");
       const time = historyTime.format(Date.parse(match.timestamp));
-      item.append(element("strong", "", deckName("own", match.ownDeck) + " vs " + opponent), result,
+      const arrow = element("span", "history-arrow", "›");
+      arrow.setAttribute("aria-hidden", "true");
+      button.append(element("strong", "", matchupLabel(match)), historyResult(match), arrow,
         element("small", "", [time, turnLabels[match.turn], "コイン" + coinLabels[match.coin]].join(" · ")));
+      button.addEventListener("click", () => {
+        selectedMatch = match;
+        historyStatus.textContent = "";
+        showHistoryPanel("detail");
+        historyDialog.showModal();
+        historyTitle.focus();
+      });
+      if (match === focusMatch) target = button;
+      item.append(button);
       list.append(item);
     }
     output.append(element("h2", "", "対戦履歴"), list);
+    return target;
   }
+
+  async function saveHistory(replacement) {
+    if (savingHistory) return;
+    const entry = recordSeries;
+    const original = selectedMatch;
+    const index = entry.matches.indexOf(original);
+    if (index === -1) {
+      historyMessage.textContent = "対象の対戦を確認できません。履歴を開き直してください。";
+      return;
+    }
+    const trigger = document.activeElement;
+    savingHistory = true;
+    historyClose.disabled = true;
+    historyEditor.inert = true;
+    historyDelete.inert = true;
+    historyMessage.textContent = replacement ? "対戦記録を保存しています。" : "対戦記録を削除しています。";
+    historyMessage.focus();
+    try {
+      if (!mockMode) {
+        if (replacement) await saveRecordSettings(entry);
+        await googleSeries.changeMatch(entry, original, replacement);
+      }
+      entry.matches.splice(index, 1, ...(replacement ? [replacement] : []));
+      historyDialog.close();
+      if (entry === recordSeries) {
+        const target = renderStats(replacement ?? entry.matches[index] ?? entry.matches[index - 1]);
+        (target ?? views.find((button) => button.dataset.view === "history")).focus();
+        historyStatus.textContent = replacement ? "対戦記録を更新しました。" : "対戦記録を削除しました。";
+      }
+    } catch (error) {
+      historyMessage.textContent = error.status === 401
+        ? "画面を閉じて Google Drive に再接続してください。" : error.message;
+    } finally {
+      savingHistory = false;
+      historyClose.disabled = false;
+      historyEditor.inert = false;
+      historyDelete.inert = false;
+      if (historyDialog.open) trigger?.focus();
+    }
+  }
+
+  historyDialog.addEventListener("cancel", (event) => {
+    if (savingHistory) event.preventDefault();
+  });
+  historyClose.addEventListener("click", () => historyDialog.close());
+  historyEditButton.addEventListener("click", () => {
+    for (const key of editableKeys) historyEditor.elements.namedItem(key).value = selectedMatch[key];
+    const opponent = selectedMatch.opponentDeck;
+    const options = decks.opponent.filter((deck) => !deck.archived || deck.id === opponent)
+      .map((deck) => new Option(deck.name, deck.id));
+    if (opponent && !options.some((option) => option.value === opponent)) {
+      options.push(new Option(deckName("opponent", opponent), opponent));
+    }
+    editOpponent.replaceChildren(new Option("不明（未選択）", ""), ...options);
+    editOpponent.value = opponent ?? "";
+    const fields = historyFields(selectedMatch);
+    document.querySelector("#history-custom-edit").hidden = fields.length === 0;
+    editCustom.replaceChildren(...fields.map((field) => customControl(field, selectedMatch.custom[field.id], {
+      prefix: editPrefix, allowUnanswered: true,
+    })));
+    showHistoryPanel("edit");
+    historyTitle.focus();
+  });
+  document.querySelector("#history-cancel-edit").addEventListener("click", () => {
+    showHistoryPanel("detail");
+    historyEditButton.focus();
+  });
+  historyEditor.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const values = new FormData(historyEditor);
+    const custom = { ...selectedMatch.custom };
+    for (const field of historyFields(selectedMatch)) {
+      const name = editPrefix + field.id;
+      if (field.type === "checkbox" && historyEditor.elements.namedItem(name).indeterminate) continue;
+      const answer = readCustomAnswer(values, field, name);
+      const empty = answer === null || (field.type === "multiple" && answer.length === 0);
+      if (!empty || Object.hasOwn(custom, field.id)) custom[field.id] = answer;
+    }
+    const replacement = { ...selectedMatch,
+      coin: values.get("coin"), turn: values.get("turn"), result: values.get("result"),
+      opponentDeck: values.get("opponent") || null, custom };
+    saveHistory(replacement);
+  });
+  historyDeleteButton.addEventListener("click", () => {
+    showHistoryPanel("delete");
+    historyCancelDelete.focus();
+  });
+  historyCancelDelete.addEventListener("click", () => {
+    showHistoryPanel("detail");
+    historyDeleteButton.focus();
+  });
+  document.querySelector("#history-confirm-delete").addEventListener("click", () => saveHistory(null));
 
   const renderers = {
     matchups: renderMatchups, overview: renderOverview, custom: renderCustom, history: renderHistory,
   };
 
-  function renderStats() {
+  function renderStats(focusMatch) {
     setDeckFilter(filterOwn, matches, "own", "ownDeck");
     setDeckFilter(filterOpponent, matches, "opponent", "opponentDeck");
     const extra = [filterOpponent, filterTurn, filterCoin, filterFrom, filterTo].filter((input) => input.value).length;
@@ -237,10 +415,11 @@
       output.append(element("p", "stats-note", matches.length ? "条件に合う対戦がありません。" : "このシリーズにはまだ対戦記録がありません。"));
       return;
     }
-    renderers[view](filtered);
+    return renderers[view](filtered, focusMatch);
   }
 
   function showStatsScreen(showStats) {
+    historyStatus.textContent = "";
     screen.hidden = !showStats;
     form.hidden = showStats;
     toggle.textContent = showStats ? "記録へ戻る" : "記録確認";
@@ -262,6 +441,7 @@
   });
   for (const button of views) {
     button.addEventListener("click", () => {
+      historyStatus.textContent = "";
       view = button.dataset.view;
       for (const candidate of views) candidate.setAttribute("aria-pressed", String(candidate === button));
       scroll.scrollTop = 0;
@@ -269,7 +449,7 @@
     });
   }
   filters.addEventListener("submit", (event) => event.preventDefault());
-  filters.addEventListener("change", renderStats);
+  filters.addEventListener("change", () => renderStats());
   document.querySelector("#stats-reset").addEventListener("click", () => {
     for (const input of [filterOwn, filterOpponent, filterTurn, filterCoin, filterFrom, filterTo]) input.value = "";
     renderStats();
