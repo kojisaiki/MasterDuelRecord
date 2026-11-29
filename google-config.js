@@ -9,6 +9,4 @@ if (!mockMode) {
     footer.textContent = "v1.3";
     footer.removeAttribute("title");
   }
-} else {
-  document.title = "Master Duel 対戦記録 | v2.1";
 }

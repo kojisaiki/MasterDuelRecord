@@ -5,13 +5,15 @@ const contentTypes = {
   html: "text/html; charset=utf-8",
   css: "text/css; charset=utf-8",
   js: "application/javascript; charset=utf-8",
+  webmanifest: "application/manifest+json; charset=utf-8",
+  png: "image/png",
 };
 const port = 4173;
 
 async function serve(request, response) {
   const url = new URL(request.url, "http://localhost:" + port);
   const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-  const extension = /^[a-z-]+\.(html|css|js)$/.exec(file)?.[1];
+  const extension = /^(?:[a-z-]+|icon-\d+)\.(html|css|js|webmanifest|png)$/.exec(file)?.[1];
   if (!extension || !["GET", "HEAD"].includes(request.method)) {
     response.writeHead(404).end();
     return;

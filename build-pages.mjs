@@ -12,6 +12,7 @@ if (!config.clientId || !config.apiKey || !/^\d+$/.test(config.projectNumber ?? 
 
 const files = [
   "index.html", "guide.html", "terms.html", "privacy.html", "close-tab.js",
+  "manifest.webmanifest", "icon-192.png", "icon-512.png",
   "style.css", "drive.css", "series.css", "stats.css", "migration.css",
   "google-config.js", "google-session.js", "google-drive.js", "google-series.js", "drive.js", "series.js", "record.js",
   "stats.js", "migration.js",
