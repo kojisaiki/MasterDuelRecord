@@ -1,0 +1,18 @@
+name: 機能リクエスト
+description: 欲しい機能や使いにくいところを伝える
+body:
+  - type: markdown
+    attributes:
+      value: Issue は公開されます。対戦記録や Google Drive の情報は、公開してもよい範囲で共有してください。メールアドレスや認証情報は記載しないでください。
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: どんな機能や改善が欲しいですか？
+      placeholder: 例）記録確認画面で、対戦を期間で絞り込みたいです。
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: どんなときに困っていますか？
+      placeholder: 例）先月分だけを振り返りたいとき、対象の対戦を探すのに時間がかかります。

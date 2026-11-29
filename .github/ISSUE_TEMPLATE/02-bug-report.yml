@@ -1,0 +1,29 @@
+name: 不具合報告
+description: エラーや、想定と異なる動作を報告する
+body:
+  - type: markdown
+    attributes:
+      value: Issue は公開されます。対戦記録や Google Drive の情報は、公開してもよい範囲で共有してください。メールアドレスや認証情報は記載しないでください。
+  - type: textarea
+    id: actual-behavior
+    attributes:
+      label: 何が起きましたか？
+      description: 問題が起きた画面と、本来どうなると思っていたかを教えてください。エラーメッセージがあれば添えてください。
+      placeholder: 例）対戦結果を登録するとエラーが表示され、記録が保存されませんでした。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順
+      description: 分かる範囲で、問題が起きるまでの操作を順に書いてください。
+      placeholder: |
+        1. シリーズを開く
+        2. 対戦結果を入力する
+        3. 登録ボタンを押す
+  - type: input
+    id: environment
+    attributes:
+      label: 利用環境
+      description: 端末、OS、ブラウザー名を分かる範囲で教えてください。
+      placeholder: 例）iPhone、iOS、Safari
