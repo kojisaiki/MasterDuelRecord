@@ -87,9 +87,11 @@ button { color: inherit; }
   font-weight: 650;
 }
 
-.app-info-links { display: flex; align-items: baseline; gap: 9px; }
+.app-info-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 9px; }
 .app-info-links a { color: var(--muted); font-size: .75rem; text-underline-offset: 2px; }
 .app-info-links a:hover { color: var(--accent); }
+.app-info-links .app-feedback-link { color: var(--accent); font-weight: 700; }
+.app-info-links .app-feedback-link:hover { color: #ffdb8f; }
 
 .brand-mark {
   width: 9px;
