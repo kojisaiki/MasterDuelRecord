@@ -215,11 +215,11 @@ fieldset { min-inline-size: 0; padding: 0; border: 0; }
 .loss { --choice-accent: #9abdff; --choice-background: #244b8d; }
 .other-results { --choice-accent: #c9d4e8; --choice-background: #3d475b; }
 
-.outcome-choices { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(78px, .85fr); }
+.outcome-choices { grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr); }
 .outcome-choices > label > span { min-height: 64px; height: 100%; font-size: 1.35rem; }
 .other-results { display: grid; grid-template-rows: repeat(2, 1fr); }
 .other-results > label + label { border-block-start: 1px solid var(--border); }
-.other-results span { min-height: 30px; height: 100%; padding-inline: 3px; font-size: .8rem; }
+.other-results span { min-height: 30px; height: 100%; padding-inline: 3px; font-size: .8rem; white-space: nowrap; }
 .other-results input:checked + span::after { inset: 4px 4px auto auto; width: 5px; height: 3px; }
 .opponent { margin-top: 10px; }
 
