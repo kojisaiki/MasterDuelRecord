@@ -56,6 +56,13 @@ button { color: inherit; }
   border-inline: 1px solid #222b3a;
 }
 
+@media (display-mode: standalone) {
+  .app {
+    max-height: var(--standalone-viewport-height, none);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
 .app-header {
   padding: 13px 16px 10px;
   border-bottom: 1px solid #263143;
