@@ -6,7 +6,7 @@ const appQuery = new URLSearchParams(location.search);
 const mockMode = appQuery.get("mode") === "mock" || appQuery.get("migration") === "fail";
 if (!mockMode) {
   for (const footer of document.querySelectorAll(".stats-footer, .footer-meta span")) {
-    footer.textContent = "v1.3";
+    footer.textContent = "v1.4";
     footer.removeAttribute("title");
   }
 }

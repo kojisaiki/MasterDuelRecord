@@ -14,7 +14,7 @@ const files = [
   "index.html", "guide.html", "terms.html", "privacy.html", "close-tab.js",
   "manifest.webmanifest", "icon-192.png", "icon-512.png", "app-viewport.js",
   "style.css", "drive.css", "series.css", "stats.css", "migration.css",
-  "google-config.js", "google-session.js", "google-drive.js", "google-series.js", "drive.js", "series.js", "record.js",
+  "google-config.js", "google-session.js", "google-drive.js", "google-series.js", "drive.js", "series.js", "series-types.js", "record.js",
   "stats.js", "migration.js",
 ];
 const output = new URL("./dist/", import.meta.url);

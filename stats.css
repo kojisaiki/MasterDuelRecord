@@ -21,6 +21,7 @@
   border-bottom: 1px solid #263143;
   background: #111824;
 }
+.stats-views.has-rank { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .stats-views button {
   min-height: 42px;
   padding: 0 3px;
@@ -42,13 +43,15 @@
   scrollbar-color: #4d5a70 var(--surface);
 }
 .stats-filters { padding: 10px; border: 1px solid #2b374b; border-radius: 8px; background: #151d2a; }
-.stats-filters label, .stats-custom-picker label {
+.stats-filters label, .stats-custom-picker label, .stats-rank-mode label {
   display: block;
   margin: 0 0 4px;
   color: #d8e0ed;
   font-size: .84rem;
   font-weight: 650;
 }
+.stats-rank-filter { margin-top: 8px; }
+.stats-rank-mode { max-width: 260px; margin: 10px 0; }
 .stats-more { margin-top: 4px; }
 .stats-more summary { min-height: 36px; padding: 8px 0; color: var(--accent); font-size: .86rem; cursor: pointer; }
 .stats-filter-extra {
@@ -91,6 +94,8 @@
 }
 .stats-table th, .stats-table td { padding: 7px 7px; text-align: right; overflow-wrap: anywhere; }
 .stats-table th:first-child { width: 45%; text-align: left; }
+.stats-rank-table th:first-child { width: 25%; }
+.stats-rank-table th, .stats-rank-table td { padding-inline: 4px; }
 .stats-table thead th { background: #202a3a; color: #d0daeb; font-size: .82rem; }
 .stats-table thead th:first-child { border-top-left-radius: 6px; }
 .stats-table thead th:last-child { border-top-right-radius: 6px; }
@@ -157,6 +162,7 @@
 
 @media (min-width: 800px) {
   .stats-views { grid-template-columns: repeat(4, 110px); padding-inline: 18px; }
+  .stats-views.has-rank { grid-template-columns: repeat(5, 110px); }
   .stats-scroll {
     display: grid;
     grid-template-columns: 246px minmax(0, 1fr);

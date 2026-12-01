@@ -8,6 +8,11 @@
   const filters = document.querySelector("#stats-filters");
   const filterSummary = document.querySelector("#stats-filter-summary");
   const filterOwn = document.querySelector("#stats-own");
+  const filterRank = document.querySelector("#stats-rank");
+  const rankFilterField = document.querySelector("#stats-rank-field");
+  const rankControls = document.querySelector("#stats-rank-controls");
+  const rankMode = document.querySelector("#stats-rank-mode");
+  const rankView = views.find((button) => button.dataset.view === "rank");
   const filterOpponent = document.querySelector("#stats-opponent");
   const filterTurn = document.querySelector("#stats-turn");
   const filterCoin = document.querySelector("#stats-coin");
@@ -28,6 +33,8 @@
   const historyDeleteButton = document.querySelector("#history-ask-delete");
   const historyCancelDelete = document.querySelector("#history-cancel-delete");
   const editOpponent = document.querySelector("#history-opponent");
+  const editRank = document.querySelector("#history-rank");
+  const editRankField = document.querySelector("#history-rank-field");
   const editCustom = document.querySelector("#history-custom-controls");
   const editableKeys = ["coin", "turn", "result"];
   const editPrefix = "history-custom-";
@@ -43,6 +50,8 @@
   let customKey = "";
   let selectedMatch;
   let savingHistory = false;
+
+  filterRank.append(...rankOptions());
 
   document.querySelector("#history-edit-choices").append(
     ...Array.from(form.querySelectorAll(".binary"), (group) => {
@@ -219,6 +228,42 @@
     container.replaceChildren(element("p", "stats-note", note), table("", ["回答", "対戦数", "勝率"], rows));
   }
 
+  function rankTable(records, byBand, caption) {
+    const order = byBand ? [...rankBands] : seriesRanks.map(({ id, label }) => [id, label]);
+    const key = (match) => {
+      const rank = ranksById.get(match.rank);
+      return byBand ? rank?.band : rank?.id;
+    };
+    const rows = [];
+    for (const [id, label] of [...order, [undefined, "未記録"]]) {
+      const group = records.filter((match) => key(match) === id);
+      if (!group.length) continue;
+      rows.push([label, group.length + "戦", winRate(group),
+        winRate(group.filter((match) => match.turn === "first")),
+        winRate(group.filter((match) => match.turn === "second"))]);
+    }
+    const grid = table(caption, [byBand ? "ランク帯" : "ランク", "対戦数", "勝率", "先攻", "後攻"], rows);
+    grid.classList.add("stats-rank-table");
+    return grid;
+  }
+
+  function renderRank(records) {
+    output.append(element("p", "stats-note", "対戦数は引き分け・通信切断を含みます。勝率 ＝ 勝数 ÷（勝数＋負数）"));
+    if (rankMode.value === "decks") {
+      const tables = element("div", "stats-matchups");
+      for (const [deck, entries] of groupBy(records, "ownDeck")) {
+        tables.append(rankTable(entries, true, deckName("own", deck)));
+      }
+      output.append(tables);
+    } else {
+      output.append(rankTable(records, rankMode.value === "band"));
+    }
+  }
+
+  function matchRankLabel(match) {
+    return isRankedSeries(recordSeries) ? ranksById.get(match.rank)?.label ?? "ランク未記録" : "";
+  }
+
   function historyResult(match) {
     const result = element("span", "stats-result", resultLabels[match.result]);
     result.dataset.result = match.result;
@@ -244,7 +289,8 @@
     historySummary.replaceChildren(time, element("strong", "", title));
     if (panel !== "edit") {
       const details = element("p");
-      details.append(historyResult(selectedMatch), turnLabels[selectedMatch.turn] + " · コイン" + coinLabels[selectedMatch.coin]);
+      details.append(historyResult(selectedMatch),
+        [matchRankLabel(selectedMatch), turnLabels[selectedMatch.turn], "コイン" + coinLabels[selectedMatch.coin]].filter(Boolean).join(" · "));
       historySummary.append(details);
     }
     if (panel === "detail") {
@@ -278,7 +324,7 @@
       const arrow = element("span", "history-arrow", "›");
       arrow.setAttribute("aria-hidden", "true");
       button.append(element("strong", "", matchupLabel(match)), historyResult(match), arrow,
-        element("small", "", [time, turnLabels[match.turn], "コイン" + coinLabels[match.coin]].join(" · ")));
+        element("small", "", [time, matchRankLabel(match), turnLabels[match.turn], "コイン" + coinLabels[match.coin]].filter(Boolean).join(" · ")));
       button.addEventListener("click", () => {
         selectedMatch = match;
         historyStatus.textContent = "";
@@ -340,6 +386,21 @@
   historyClose.addEventListener("click", () => historyDialog.close());
   historyEditButton.addEventListener("click", () => {
     for (const key of editableKeys) historyEditor.elements.namedItem(key).value = selectedMatch[key];
+    const ranked = isRankedSeries(recordSeries);
+    editRankField.hidden = !ranked;
+    editRank.disabled = !ranked;
+    editRank.required = ranked;
+    if (ranked) {
+      const rank = ranksById.has(selectedMatch.rank) ? selectedMatch.rank : "";
+      const options = rankOptions();
+      if (!rank) {
+        const prompt = new Option("ランクを選択", "");
+        prompt.disabled = true;
+        options.unshift(prompt);
+      }
+      editRank.replaceChildren(...options);
+      editRank.value = rank;
+    }
     const opponent = selectedMatch.opponentDeck;
     const options = decks.opponent.filter((deck) => !deck.archived || deck.id === opponent)
       .map((deck) => new Option(deck.name, deck.id));
@@ -373,7 +434,7 @@
     }
     const replacement = { ...selectedMatch,
       coin: values.get("coin"), turn: values.get("turn"), result: values.get("result"),
-      opponentDeck: values.get("opponent") || null, custom };
+      opponentDeck: values.get("opponent") || null, custom, ...(!editRank.disabled ? { rank: values.get("rank") } : {}) };
     saveHistory(replacement);
   });
   historyDeleteButton.addEventListener("click", () => {
@@ -387,7 +448,7 @@
   document.querySelector("#history-confirm-delete").addEventListener("click", () => saveHistory(null));
 
   const renderers = {
-    matchups: renderMatchups, overview: renderOverview, custom: renderCustom, history: renderHistory,
+    matchups: renderMatchups, overview: renderOverview, rank: renderRank, custom: renderCustom, history: renderHistory,
   };
 
   function renderStats(focusMatch) {
@@ -395,6 +456,7 @@
     setDeckFilter(filterOpponent, matches, "opponent", "opponentDeck");
     const extra = [filterOpponent, filterTurn, filterCoin, filterFrom, filterTo].filter((input) => input.value).length;
     filterSummary.textContent = extra ? "絞り込み（" + extra + "）" : "絞り込み";
+    rankControls.hidden = view !== "rank";
     output.replaceChildren();
     if (filterFrom.value && filterTo.value && filterFrom.value > filterTo.value) {
       count.textContent = "";
@@ -404,6 +466,7 @@
     const filtered = matches.filter((match) => {
       const day = filterDate.format(Date.parse(match.timestamp));
       return (!filterOwn.value || filterOwn.value === match.ownDeck) &&
+        (!filterRank.value || filterRank.value === match.rank) &&
         (!filterOpponent.value || filterOpponent.value === (match.opponentDeck ?? unknown)) &&
         (!filterTurn.value || filterTurn.value === match.turn) &&
         (!filterCoin.value || filterCoin.value === match.coin) &&
@@ -430,11 +493,16 @@
   toggle.addEventListener("click", () => showStatsScreen(screen.hidden));
   document.addEventListener("series:opened", (event) => {
     showStatsScreen(false);
-    if (!event.detail.changed) return;
+    const { changed, ranked } = event.detail;
+    rankView.hidden = !ranked;
+    rankView.parentElement.classList.toggle("has-rank", ranked);
+    rankFilterField.hidden = !ranked;
+    if (!changed) return;
     filters.reset();
     filterOwn.value = "";
     filterOpponent.value = "";
-    view = "matchups";
+    rankMode.value = "rank";
+    view = ranked ? "rank" : "matchups";
     customKey = "";
     for (const button of views) button.setAttribute("aria-pressed", String(button.dataset.view === view));
     scroll.scrollTop = 0;
@@ -450,8 +518,9 @@
   }
   filters.addEventListener("submit", (event) => event.preventDefault());
   filters.addEventListener("change", () => renderStats());
+  rankMode.addEventListener("change", () => renderStats());
   document.querySelector("#stats-reset").addEventListener("click", () => {
-    for (const input of [filterOwn, filterOpponent, filterTurn, filterCoin, filterFrom, filterTo]) input.value = "";
+    for (const input of [filterOwn, filterRank, filterOpponent, filterTurn, filterCoin, filterFrom, filterTo]) input.value = "";
     renderStats();
   });
 })();

@@ -9,6 +9,8 @@ const hasSeriesInFolder = (() => {
   const list = document.querySelector("#series-list");
   const create = document.querySelector("#series-create");
   const nameInput = document.querySelector("#series-name");
+  const typeSelect = document.querySelector("#series-type");
+  const typeNote = document.querySelector("#series-type-note");
   const sourceGroup = document.querySelector("#series-source");
   const sourceSelect = document.querySelector("#series-source-select");
   const sourceSummary = document.querySelector("#series-source-summary");
@@ -24,9 +26,21 @@ const hasSeriesInFolder = (() => {
     customFields: initialCustomFields,
   };
   const november = { decks: initialDecks, customFields: initialCustomFields };
-  const seriesByFolder = new Map(mockMode ? [
-    ["my-drive-records", [newSeries("11月 ランクマ", november), newSeries("10月 ランクマ", october, 1)]],
-  ] : []);
+  const seriesByFolder = new Map();
+  if (mockMode) {
+    const sample = newSeries("11月 ランクマ", november, { type: "ranked" });
+    const rows = [
+      ["platinum-2", "witchcrafter", "first", "win"], ["platinum-1", "sky-striker", "second", "loss"],
+      ["diamond-5", "witchcrafter", "second", "win"], ["diamond-5", "sky-striker", "first", "loss"],
+      ["diamond-4", "witchcrafter", "first", "draw"], ["diamond-4", "sky-striker", "second", "win"],
+      ["master-5", "witchcrafter", "first", "win"], ["master-5", "sky-striker", "second", "disconnect"],
+    ];
+    sample.matches = rows.map(([rank, ownDeck, turn, result], index) => ({
+      id: "example-" + index, timestamp: new Date(Date.now() - (rows.length - index) * 3600000).toISOString(),
+      ownDeck, coin: index % 2 ? "tails" : "heads", turn, result, opponentDeck: "branded", custom: {}, rank,
+    }));
+    seriesByFolder.set("my-drive-records", [sample, newSeries("10月 ランクマ", october, { formatMajor: 1 })]);
+  }
   let series = [];
   let folderId = null;
   let active = null;
@@ -88,11 +102,11 @@ const hasSeriesInFolder = (() => {
     return { decks: { own, opponent }, customFields: Object.fromEntries(fields) };
   }
 
-  function newSeries(name, source, formatMajor = major) {
+  function newSeries(name, source, { formatMajor = major, type = "none" } = {}) {
     const settings = source
       ? structuredClone(settingsFrom(source))
       : { decks: { own: [], opponent: [] }, customFields: {} };
-    return { name, major: formatMajor, ...settings, matches: [], draft: null };
+    return { name, major: formatMajor, type, ...settings, matches: [], draft: null };
   }
 
   function open(entry, updated = false) {
@@ -101,7 +115,7 @@ const hasSeriesInFolder = (() => {
     title.textContent = entry.name;
     seriesScreen.hidden = true;
     actions.hidden = false;
-    document.dispatchEvent(new CustomEvent("series:opened", { detail: { changed } }));
+    document.dispatchEvent(new CustomEvent("series:opened", { detail: { changed, ranked: isRankedSeries(entry) } }));
     openSeriesRecord(entry);
     if (updated) showStatus("データ形式を " + formatDataVersion(entry.major) + " に更新しました", true);
     title.focus({ preventScroll: true });
@@ -121,8 +135,12 @@ const hasSeriesInFolder = (() => {
       format.dataset.format = current ? "current" : (entry.major < major ? "old" : "future");
       format.append(element("span", "series-format-label", "Data Format: "),
         element("strong", "", current ? "最新" : (Number.isInteger(entry.major) ? formatDataVersion(entry.major) : "不明")));
-      button.append(element("strong", "", entry.name), format);
-      if (entry.matches) button.append(element("small", "", entry.matches.length + "戦"));
+      const type = element("span", "series-format");
+      type.dataset.type = normalizeSeriesType(entry.type);
+      type.append(element("span", "", "Type: "), element("strong", "", seriesTypes.get(type.dataset.type)));
+      const labels = element("span", "series-labels");
+      labels.append(format, type);
+      button.append(element("strong", "", entry.name), labels);
       if (entry === active) button.setAttribute("aria-current", "true");
       button.addEventListener("click", () => {
         if (busy || listFailed) return;
@@ -183,6 +201,15 @@ const hasSeriesInFolder = (() => {
     title.focus({ preventScroll: true });
   }
 
+  function updateTypeNote() {
+    typeNote.textContent = (typeSelect.value === "ranked" ? "対戦ごとにランクを記録します。" : "通常の対戦項目を記録します。") +
+      "タイプは作成時に確定します。";
+  }
+
+  typeSelect.replaceChildren(...[...seriesTypes].map(([type, label]) => new Option(label, type)));
+  typeSelect.addEventListener("change", updateTypeNote);
+  updateTypeNote();
+
   document.querySelector("#series-toggle").addEventListener("click", () => {
     active.draft = captureRecordDraft();
     showChooser();
@@ -196,6 +223,7 @@ const hasSeriesInFolder = (() => {
       active = null;
       listFailed = false;
       create.reset();
+      updateTypeNote();
       nameInput.setCustomValidity("");
       sourceSelect.value = "";
     }
@@ -221,18 +249,20 @@ const hasSeriesInFolder = (() => {
       return;
     }
     const source = sourceSelect.disabled ? null : series.find((entry) => (entry.id ?? entry.name) === sourceSelect.value);
+    const type = normalizeSeriesType(typeSelect.value);
     const complete = (entry) => {
       series.unshift(entry);
       create.reset();
+      updateTypeNote();
       sourceSelect.value = "";
       open(entry);
     };
     if (mockMode) {
-      complete(newSeries(name, source));
+      complete(newSeries(name, source, { type }));
     } else {
       task("シリーズを作成しています。", async () => {
         if (source && !source.decks) await load(source);
-        const entry = newSeries(name, source);
+        const entry = newSeries(name, source, { type });
         entry.id = await googleSeries.create(folderId, entry);
         await load(entry);
         complete(entry);
