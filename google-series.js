@@ -30,13 +30,26 @@ const googleSeries = (() => {
     };
   }
 
-  function matchFromRow([id, timestamp, ownDeck, coin, turn, result, opponentDeck, custom]) {
+  function matchFromRow([id, timestamp, ownDeck, coin, turn, result, opponentDeck, custom, rank], ranked) {
     return { id, timestamp, ownDeck, coin, turn, result, opponentDeck: opponentDeck || null,
-      custom: JSON.parse(custom ?? "{}") };
+      custom: JSON.parse(custom ?? "{}"), ...(ranked && rank ? { rank } : {}) };
   }
 
-  function matchAnswers(match) {
-    return [match.coin, match.turn, match.result, match.opponentDeck || "", JSON.stringify(match.custom)];
+  function matchAnswers(match, ranked) {
+    const answers = [match.coin, match.turn, match.result, match.opponentDeck || "", JSON.stringify(match.custom)];
+    if (ranked) answers.push(match.rank || "");
+    return answers;
+  }
+
+  function matchRow(match, ranked) {
+    return [match.id, match.timestamp, match.ownDeck, ...matchAnswers(match, ranked)];
+  }
+
+  function verifyMatchHeader(header, ranked) {
+    if (!headers.Matches.every((column, index) => column === header?.[index]) ||
+        (ranked && header[headers.Matches.length] !== "rank")) {
+      throw new Error("スプレッドシートの Matches タブの形式を確認できません。");
+    }
   }
 
   function replaceRows(id, rows) {
@@ -65,7 +78,8 @@ const googleSeries = (() => {
   async function list(folder) {
     return (await findFiles(folder))
       .filter((file) => file.appProperties?.mdrReady === "yes")
-      .map((file) => ({ id: file.id, name: file.name, major: Number(file.appProperties.mdrMajor), draft: null }));
+      .map((file) => ({ id: file.id, name: file.name, major: Number(file.appProperties.mdrMajor),
+        type: normalizeSeriesType(file.appProperties.mdrType), draft: null }));
   }
 
   async function initialize(id, entry) {
@@ -79,22 +93,26 @@ const googleSeries = (() => {
       ...Object.entries(sheetId).map(([title, id]) => ({
         addSheet: { properties: { title, sheetId: id, gridProperties: { frozenRowCount: 1 } } },
       })),
-      replaceRows(original, [headers.Meta, ["formatMajor", entry.major]]),
+      replaceRows(original, [headers.Meta, ["formatMajor", entry.major], ["seriesType", entry.type]]),
       ...settingsRequests(entry),
-      replaceRows(sheetId.Matches, [headers.Matches]),
+      replaceRows(sheetId.Matches, [isRankedSeries(entry) ? [...headers.Matches, "rank"] : headers.Matches]),
     ]);
   }
 
   async function create(folder, entry) {
     const existing = (await findFiles(folder)).find((file) => file.name === entry.name);
-    if (existing?.appProperties.mdrReady === "yes") return existing.id;
+    const type = normalizeSeriesType(entry.type);
+    if (existing && normalizeSeriesType(existing.appProperties?.mdrType) !== type) {
+      throw new Error("同じ名前で別のタイプのシリーズが存在します。");
+    }
+    if (existing?.appProperties?.mdrReady === "yes") return existing.id;
     const file = existing ?? await googleDrive.createFile(folder, googleDrive.sheetsMime, entry.name, {
-      mdrKind: "series", mdrMajor: String(entry.major), mdrReady: "no",
+      mdrKind: "series", mdrMajor: String(entry.major), mdrReady: "no", mdrType: type,
     });
-    await initialize(file.id, entry);
+    await initialize(file.id, { ...entry, type });
     await googleDrive.drive("files/" + encodeURIComponent(file.id), {
       method: "PATCH", query: { supportsAllDrives: true, fields: "id" },
-      body: { appProperties: { mdrKind: "series", mdrMajor: String(entry.major), mdrReady: "yes" } },
+      body: { appProperties: { mdrKind: "series", mdrMajor: String(entry.major), mdrReady: "yes", mdrType: type } },
     });
     return file.id;
   }
@@ -115,17 +133,21 @@ const googleSeries = (() => {
         throw new Error("スプレッドシートの " + name + " タブの形式を確認できません。");
       }
     }
-    const [meta, decks, fields, matches] = valueRanges.map(({ values }) => values.slice(1));
-    const actual = Number(meta.find(([key]) => key === "formatMajor")?.[1]);
+    const [meta, decks, fields, [matchHeader, ...matches]] = valueRanges.map(({ values }) => values);
+    const metadata = new Map(meta.slice(1));
+    const actual = Number(metadata.get("formatMajor"));
     if (actual !== expectedMajor) throw new Error("スプレッドシート内のデータ形式が一致しません。");
+    const type = normalizeSeriesType(metadata.get("seriesType"));
+    const ranked = type === "ranked";
+    if (ranked) verifyMatchHeader(matchHeader, ranked);
     const own = [];
     const opponent = [];
-    for (const [group, id, name, archived] of decks) {
+    for (const [group, id, name, archived] of decks.slice(1)) {
       if (!id) continue;
       (group === "own" ? own : opponent).push({ id, name, archived: archived === true });
     }
     const customFields = Object.create(null);
-    for (const [deckId, id, label, type, options, archived] of fields) {
+    for (const [deckId, id, label, type, options, archived] of fields.slice(1)) {
       if (!id) continue;
       (customFields[deckId] ??= []).push({ id, label, type, options: JSON.parse(options ?? "[]"), archived: archived === true });
     }
@@ -133,9 +155,9 @@ const googleSeries = (() => {
     for (const row of matches) {
       const [id] = row;
       if (!id || parsed.has(id)) continue;
-      parsed.set(id, matchFromRow(row));
+      parsed.set(id, matchFromRow(row, ranked));
     }
-    return { decks: { own, opponent }, customFields, matches: [...parsed.values()] };
+    return { type, decks: { own, opponent }, customFields, matches: [...parsed.values()] };
   }
 
   async function saveSettings(entry) {
@@ -148,21 +170,23 @@ const googleSeries = (() => {
   }
 
   async function saveMatch(entry, match, retry) {
+    const ranked = isRankedSeries(entry);
+    if (ranked && !ranksById.has(match.rank)) throw new Error("ランクを選択してください。");
     if (retry && await matchExists(entry, match.id)) return;
-    const row = toRow([match.id, match.timestamp, match.ownDeck, ...matchAnswers(match)]);
+    const row = toRow(matchRow(match, ranked));
     await update(entry.id, [
       { appendCells: { sheetId: sheetId.Matches, rows: [row], fields: "userEnteredValue" } },
     ]);
   }
 
   async function changeMatch(entry, original, replacement) {
+    const ranked = isRankedSeries(entry);
+    if (ranked && replacement && !ranksById.has(replacement.rank)) throw new Error("ランクを選択してください。");
     const change = async () => {
-      const { values = [] } = await googleDrive.sheets(valuesPath(entry.id, "Matches!A:H"), {
+      const { values = [] } = await googleDrive.sheets(valuesPath(entry.id, ranked ? "Matches!A:I" : "Matches!A:H"), {
         query: { valueRenderOption: "UNFORMATTED_VALUE" },
       });
-      if (!headers.Matches.every((column, index) => column === values[0]?.[index])) {
-        throw new Error("スプレッドシートの Matches タブの形式を確認できません。");
-      }
+      verifyMatchHeader(values[0], ranked);
       const indexes = [];
       for (let index = 1; index < values.length; index += 1) {
         if (values[index][0] === original.id) indexes.push(index);
@@ -173,17 +197,17 @@ const googleSeries = (() => {
       }
 
       const [rowIndex] = indexes;
-      const current = matchFromRow(values[rowIndex]);
-      if (replacement && JSON.stringify(current) === JSON.stringify(replacement)) return;
-      if (JSON.stringify(current) !== JSON.stringify(original)) {
+      const current = JSON.stringify(matchRow(matchFromRow(values[rowIndex], ranked), ranked));
+      if (replacement && current === JSON.stringify(matchRow(replacement, ranked))) return;
+      if (current !== JSON.stringify(matchRow(original, ranked))) {
         throw new Error("この対戦は別の画面で変更されています。ページを再読み込みして、対戦履歴を確認してください。");
       }
 
       // Clear the record without shifting other rows or touching columns outside Matches.
       const range = { sheetId: sheetId.Matches, startRowIndex: rowIndex, endRowIndex: rowIndex + 1,
-        startColumnIndex: replacement ? 3 : 0, endColumnIndex: headers.Matches.length };
+        startColumnIndex: replacement ? 3 : 0, endColumnIndex: headers.Matches.length + Number(ranked) };
       await update(entry.id, [{ updateCells: {
-        range, rows: replacement ? [toRow(matchAnswers(replacement))] : [], fields: "userEnteredValue",
+        range, rows: replacement ? [toRow(matchAnswers(replacement, ranked))] : [], fields: "userEnteredValue",
       } }]);
     };
 

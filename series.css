@@ -37,7 +37,7 @@
 }
 .series-list button {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 3px 8px;
   width: 100%;
@@ -51,6 +51,9 @@
 .series-list button:hover { border-color: #a58651; background: #262a34; }
 .series-list button:focus-visible { outline-offset: -3px; }
 .series-list strong { overflow-wrap: anywhere; }
+.series-labels { display: flex; flex-wrap: wrap; gap: 5px; }
+.series-type { margin-top: 12px; }
+.series-type p { margin: 5px 0 0; }
 .series-format {
   display: inline-flex;
   align-items: baseline;
@@ -65,6 +68,7 @@
 .series-format strong { color: #dce4ef; font-weight: 400; }
 .series-format[data-format="old"] strong { color: #ff9da8; }
 .series-format[data-format="current"] strong { color: #a0e2c4; font-weight: 700; }
+.series-format[data-type="ranked"] strong { color: var(--accent); font-weight: 700; }
 .series-list small { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; }
 .series-label { display: block; margin-bottom: 4px; color: #d8e0ed; font-size: .875rem; font-weight: 650; }
 .series-start { display: grid; gap: 5px; margin: 11px 0 0; }

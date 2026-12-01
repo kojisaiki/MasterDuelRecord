@@ -17,6 +17,7 @@
   <script src="google-config.js" defer></script>
   <script src="google-session.js" defer></script>
   <script src="google-drive.js" defer></script>
+  <script src="series-types.js" defer></script>
   <script src="google-series.js" defer></script>
   <script src="record.js" defer></script>
   <script src="stats.js" defer></script>
@@ -99,7 +100,7 @@
         </div>
         <p class="drive-panel drive-status" id="drive-status" role="status"></p>
       </div>
-      <footer class="stats-footer">モック v2.1</footer>
+      <footer class="stats-footer">モック v2.2</footer>
     </section>
 
     <section class="series-screen" id="series-screen" aria-labelledby="screen-title" hidden>
@@ -123,6 +124,11 @@
             <h2 id="series-create-title">新しいシリーズ</h2>
             <label class="series-label" for="series-name">シリーズ名</label>
             <input id="series-name" required maxlength="60" placeholder="例：12月 ランクマ">
+            <div class="series-type">
+              <label class="series-label" for="series-type">タイプ</label>
+              <select id="series-type" name="series-type" aria-describedby="series-type-note"></select>
+              <p class="drive-hint" id="series-type-note">タイプは作成時に確定します。</p>
+            </div>
             <fieldset class="series-start">
               <legend>デッキ・カスタム項目の設定</legend>
               <label><input type="radio" name="series-start" value="empty" checked>空の状態で作成</label>
@@ -137,17 +143,22 @@
           </form>
         </div>
       </div>
-      <footer class="stats-footer">モック v2.1</footer>
+      <footer class="stats-footer">モック v2.2</footer>
     </section>
 
     <form id="match-form" hidden>
       <main class="form-scroll" id="form-scroll">
-        <div class="deck-row">
-          <div class="deck-field">
-            <label for="own-deck">使用デッキ</label>
+        <div class="joined-controls rank-field" id="record-rank-field" hidden>
+          <button class="deck-edit rank-step" id="rank-up" type="button" aria-label="ランクを1段階上げる"><span aria-hidden="true">△</span></button>
+          <select id="record-rank" name="rank" aria-label="ランク" disabled></select>
+          <button class="deck-edit rank-step" id="rank-down" type="button" aria-label="ランクを1段階下げる"><span aria-hidden="true">▽</span></button>
+        </div>
+        <div class="deck-field">
+          <label for="own-deck">使用デッキ</label>
+          <div class="joined-controls">
             <select id="own-deck" name="own-deck" required></select>
+            <button class="deck-edit" type="button" data-decks="own" aria-label="使用デッキの候補を編集" title="使用デッキの候補を編集">＋</button>
           </div>
-          <button class="deck-edit" type="button" data-decks="own" aria-label="使用デッキの候補を編集" title="使用デッキの候補を編集">＋</button>
         </div>
 
         <fieldset class="binary coin" aria-label="コイン">
@@ -175,12 +186,12 @@
           </div>
         </fieldset>
 
-        <div class="deck-row opponent">
-          <div class="deck-field">
-            <label for="opponent-deck">相手デッキ</label>
+        <div class="deck-field opponent">
+          <label for="opponent-deck">相手デッキ</label>
+          <div class="joined-controls">
             <select id="opponent-deck" name="opponent-deck"></select>
+            <button class="deck-edit" type="button" data-decks="opponent" aria-label="相手デッキの候補を編集" title="相手デッキの候補を編集">＋</button>
           </div>
-          <button class="deck-edit" type="button" data-decks="opponent" aria-label="相手デッキの候補を編集" title="相手デッキの候補を編集">＋</button>
         </div>
 
         <section class="custom-section" id="custom-section" aria-labelledby="custom-title" hidden>
@@ -195,7 +206,7 @@
       <footer class="app-footer">
         <div class="footer-meta">
           <p id="status" role="status">この画面で入力をお試しいただけます</p>
-          <span title="モックアップのバージョン">モック v2.1</span>
+          <span title="モックアップのバージョン">モック v2.2</span>
         </div>
         <div class="footer-actions">
           <button class="clear" id="clear" type="button">クリア</button>
@@ -208,6 +219,7 @@
       <nav class="stats-views" aria-label="集計の表示">
         <button type="button" data-view="matchups" aria-pressed="true">対面別</button>
         <button type="button" data-view="overview" aria-pressed="false">全体</button>
+        <button type="button" data-view="rank" aria-pressed="false" hidden>ランク別</button>
         <button type="button" data-view="custom" aria-pressed="false">カスタム</button>
         <button type="button" data-view="history" aria-pressed="false">履歴</button>
       </nav>
@@ -218,6 +230,10 @@
             <div>
               <label for="stats-own">使用デッキ</label>
               <select id="stats-own"></select>
+            </div>
+            <div class="stats-rank-filter" id="stats-rank-field" hidden>
+              <label for="stats-rank">ランク</label>
+              <select id="stats-rank"><option value="">すべて</option></select>
             </div>
             <details class="stats-more">
               <summary id="stats-filter-summary">絞り込み</summary>
@@ -253,10 +269,23 @@
           <p id="stats-count" class="stats-count" role="status"></p>
         </form>
 
-        <div class="stats-output" id="stats-output"></div>
+        <div>
+          <div class="stats-output" id="stats-rank-controls" hidden>
+            <h2>ランク別成績</h2>
+            <div class="stats-rank-mode">
+              <label for="stats-rank-mode">集計の切り口</label>
+              <select id="stats-rank-mode">
+                <option value="rank">ランク別</option>
+                <option value="band">ランク帯別</option>
+                <option value="decks">ランク帯 × 使用デッキ</option>
+              </select>
+            </div>
+          </div>
+          <div class="stats-output" id="stats-output"></div>
+        </div>
       </div>
       <p class="stats-history-status" id="history-status" role="status"></p>
-      <footer class="stats-footer">モック v2.1</footer>
+      <footer class="stats-footer">モック v2.2</footer>
     </section>
   </div>
 
@@ -277,6 +306,10 @@
       </div>
     </div>
     <form id="history-edit" hidden>
+      <div class="deck-field" id="history-rank-field" hidden>
+        <label for="history-rank">ランク</label>
+        <select id="history-rank" name="rank" disabled></select>
+      </div>
       <div id="history-edit-choices"></div>
       <div class="deck-field">
         <label for="history-opponent">相手デッキ</label>

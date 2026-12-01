@@ -38,6 +38,10 @@ const customTypes = {
 
 const form = document.querySelector("#match-form");
 const scrollArea = document.querySelector("#form-scroll");
+const rankField = document.querySelector("#record-rank-field");
+const recordRank = document.querySelector("#record-rank");
+const rankUp = document.querySelector("#rank-up");
+const rankDown = document.querySelector("#rank-down");
 const selects = {
   own: document.querySelector("#own-deck"),
   opponent: document.querySelector("#opponent-deck"),
@@ -62,6 +66,7 @@ let decks = { own: [], opponent: [] };
 let customFields = {};
 let matches = [];
 let recordSeries;
+let initialRecordRank;
 
 let nextDeckId = 1;
 let nextFieldId = 1;
@@ -169,8 +174,27 @@ function showStatus(message, saved = false) {
   status.toggleAttribute("data-saved", saved);
 }
 
+function updateRankSteps() {
+  rankUp.disabled = recordRank.disabled || recordRank.selectedIndex === 0;
+  rankDown.disabled = recordRank.disabled || recordRank.selectedIndex === recordRank.options.length - 1;
+}
+
+recordRank.replaceChildren(...rankOptions());
+recordRank.addEventListener("change", updateRankSteps);
+rankUp.addEventListener("click", () => {
+  recordRank.selectedIndex -= 1;
+  updateRankSteps();
+});
+rankDown.addEventListener("click", () => {
+  recordRank.selectedIndex += 1;
+  updateRankSteps();
+});
+
 function resetMatch(keptDeck) {
   form.reset();
+  initialRecordRank = recordRank.disabled ? null : latestRank(matches);
+  if (initialRecordRank) recordRank.value = initialRecordRank;
+  updateRankSteps();
   selects.own.value = keptDeck;
   selects.opponent.value = "";
   activeDeck = keptDeck;
@@ -186,6 +210,7 @@ function captureRecordDraft() {
   return {
     own: selects.own.value,
     opponent: selects.opponent.value,
+    rank: !recordRank.disabled && recordRank.value !== initialRecordRank ? recordRank.value : null,
     radios: ["coin", "turn", "result"].map((name) => [name, data.get(name)]),
     custom: drafts,
     scrollTop: scrollArea.scrollTop,
@@ -199,6 +224,10 @@ function openSeriesRecord(series) {
   decks = series.decks;
   customFields = series.customFields;
   matches = series.matches;
+  const ranked = isRankedSeries(series);
+  rankField.hidden = !ranked;
+  recordRank.disabled = !ranked;
+  recordRank.required = ranked;
   const draft = series.draft;
   const own = draft ? draft.own : decks.own.find((deck) => !deck.archived)?.id ?? "";
   renderDecks("own", own);
@@ -206,6 +235,10 @@ function openSeriesRecord(series) {
   resetMatch(selects.own.value);
   if (draft) {
     selects.opponent.value = draft.opponent;
+    if (ranked && ranksById.has(draft.rank)) {
+      recordRank.value = draft.rank;
+      updateRankSteps();
+    }
     for (const [name, value] of draft.radios) {
       if (value) form.elements.namedItem(name).value = value;
     }
@@ -451,6 +484,7 @@ form.addEventListener("submit", async (event) => {
     result: data.get("result"),
     opponentDeck: data.get("opponent-deck") || null,
     custom: readCustomFields(),
+    ...(!recordRank.disabled ? { rank: data.get("rank") } : {}),
   };
   let match = { ...values, timestamp: new Date().toISOString() };
   if (!mockMode) {
