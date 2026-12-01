@@ -69,7 +69,6 @@
 .series-format[data-format="old"] strong { color: #ff9da8; }
 .series-format[data-format="current"] strong { color: #a0e2c4; font-weight: 700; }
 .series-format[data-type="ranked"] strong { color: var(--accent); font-weight: 700; }
-.series-list small { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; }
 .series-label { display: block; margin-bottom: 4px; color: #d8e0ed; font-size: .875rem; font-weight: 650; }
 .series-start { display: grid; gap: 5px; margin: 11px 0 0; }
 .series-start label {

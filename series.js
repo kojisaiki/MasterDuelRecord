@@ -141,7 +141,6 @@ const hasSeriesInFolder = (() => {
       const labels = element("span", "series-labels");
       labels.append(format, type);
       button.append(element("strong", "", entry.name), labels);
-      if (entry.matches) button.append(element("small", "", entry.matches.length + "戦"));
       if (entry === active) button.setAttribute("aria-current", "true");
       button.addEventListener("click", () => {
         if (busy || listFailed) return;
