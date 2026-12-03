@@ -169,9 +169,17 @@ function renderCustomFields() {
   customContainer.replaceChildren(...fields.map((field) => customControl(field, draft[field.id])));
 }
 
-function showStatus(message, saved = false) {
+function refreshRecordOptions() {
+  customDrafts.set(activeDeck, readCustomFields());
+  renderDecks("own", activeDeck);
+  renderDecks("opponent", selects.opponent.value);
+  renderCustomFields();
+}
+
+function showStatus(message, saved = false, loading = false) {
   status.textContent = message;
   status.toggleAttribute("data-saved", saved);
+  status.toggleAttribute("data-loading", loading);
 }
 
 function updateRankSteps() {
@@ -192,7 +200,7 @@ rankDown.addEventListener("click", () => {
 
 function resetMatch(keptDeck) {
   form.reset();
-  initialRecordRank = recordRank.disabled ? null : latestRank(matches);
+  initialRecordRank = recordRank.disabled ? null : latestRank(recordDelivery.matchesForRank(recordSeries));
   if (initialRecordRank) recordRank.value = initialRecordRank;
   updateRankSteps();
   selects.own.value = keptDeck;
@@ -255,26 +263,21 @@ function settingsChanged() {
   if (!mockMode) recordSeries.settingsRevision = (recordSeries.settingsRevision ?? 0) + 1;
 }
 
-async function saveRecordSettings(entry) {
-  if (entry.settingsSave) await entry.settingsSave;
+async function saveRecordSettings(entry, account) {
   const revision = entry.settingsRevision;
   if (revision === entry.savedSettingsRevision) return;
-  const job = googleSeries.saveSettings(entry).then(() => { entry.savedSettingsRevision = revision; });
-  entry.settingsSave = job;
-  try {
-    await job;
-  } finally {
-    if (entry.settingsSave === job) entry.settingsSave = null;
-  }
-  if (revision !== entry.settingsRevision) await saveRecordSettings(entry);
+  await googleSeries.saveSettings(entry, account);
+  entry.savedSettingsRevision = revision;
+  if (revision !== entry.settingsRevision) await saveRecordSettings(entry, account);
 }
 
 function saveEditedSettings() {
   const entry = recordSeries;
   if (mockMode || entry.settingsRevision === entry.savedSettingsRevision) return;
   const saving = "設定を保存しています。";
-  showStatus(saving);
-  saveRecordSettings(entry).then(() => {
+  showStatus(saving, false, true);
+  const account = googleDrive.account;
+  recordDelivery.write(entry, account, () => saveRecordSettings(entry, account)).then(() => {
     if (entry === recordSeries && status.textContent === saving) showStatus("設定を保存しました", true);
   }).catch((error) => {
     if (entry === recordSeries && status.textContent === saving) showStatus(error.message);
@@ -428,7 +431,7 @@ document.querySelector("#edit-custom").addEventListener("click", () => {
 document.querySelector("#close-custom-dialog").addEventListener("click", () => customDialog.close());
 customDialog.addEventListener("close", saveEditedSettings);
 document.addEventListener("drive:authorized", () => {
-  if (recordSeries && !form.hidden && !form.inert) saveEditedSettings();
+  if (recordSeries && !form.hidden) saveEditedSettings();
 });
 newCustomType.addEventListener("change", updateChoiceInput);
 newCustomName.addEventListener("input", () => newCustomName.setCustomValidity(""));
@@ -473,11 +476,12 @@ document.querySelector("#clear").addEventListener("click", () => {
   showStatus("入力をクリアしました");
 });
 
-form.addEventListener("submit", async (event) => {
+form.addEventListener("submit", (event) => {
   event.preventDefault();
-  if (form.inert) return;
   const data = new FormData(form);
-  const values = {
+  const match = {
+    id: crypto.randomUUID(),
+    timestamp: new Date().toISOString(),
     ownDeck: data.get("own-deck"),
     coin: data.get("coin"),
     turn: data.get("turn"),
@@ -486,32 +490,12 @@ form.addEventListener("submit", async (event) => {
     custom: readCustomFields(),
     ...(!recordRank.disabled ? { rank: data.get("rank") } : {}),
   };
-  let match = { ...values, timestamp: new Date().toISOString() };
-  if (!mockMode) {
-    const entry = recordSeries;
-    const fingerprint = JSON.stringify(values);
-    const previous = entry.pendingMatch;
-    const retry = previous?.fingerprint === fingerprint;
-    match = retry ? previous.match : { ...match, id: crypto.randomUUID() };
-    entry.pendingMatch = { fingerprint, match };
-    const navigation = [...document.querySelectorAll("#screen-actions button")];
-    form.inert = true;
-    for (const button of navigation) button.disabled = true;
-    showStatus("対戦記録を保存しています。");
-    try {
-      await saveRecordSettings(entry);
-      await googleSeries.saveMatch(entry, match, retry);
-      entry.pendingMatch = null;
-    } catch (error) {
-      showStatus(error.message);
-      return;
-    } finally {
-      form.inert = false;
-      for (const button of navigation) button.disabled = false;
-    }
+  try {
+    recordDelivery.enqueue(recordSeries, match, event.submitter ?? form.querySelector(".submit"));
+  } catch (error) {
+    showStatus(error.message);
+    return;
   }
-  matches.push(match);
-  const time = new Intl.DateTimeFormat("ja-JP", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  resetMatch(selects.own.value);
-  showStatus(time.format(Date.parse(match.timestamp)) + " に登録 · " + matches.length + " 戦", true);
+  resetMatch(match.ownDeck);
+  showStatus("次の対戦を入力できます");
 });

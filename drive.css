@@ -43,7 +43,8 @@ button:disabled { opacity: .58; cursor: default; }
   border-radius: 8px;
   background: #131b28;
 }
-.series-location p { display: grid; gap: 3px; margin: 0; }
+.series-location p { margin: 0; }
+.series-location-path { display: grid; gap: 3px; }
 .series-location strong { font-size: .83rem; }
 .series-location button { flex: none; font-size: .83rem; }
 .series-start label:has(:disabled) { color: var(--muted); cursor: default; }

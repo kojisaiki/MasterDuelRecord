@@ -20,6 +20,7 @@
   <script src="series-types.js" defer></script>
   <script src="google-series.js" defer></script>
   <script src="record.js" defer></script>
+  <script src="record-delivery.js" defer></script>
   <script src="stats.js" defer></script>
   <script src="migration.js" defer></script>
   <script src="series.js" defer></script>
@@ -48,6 +49,13 @@
         <button class="clear" id="drive-reauthorize" type="button">再接続</button>
       </div>
     </header>
+
+    <aside class="record-delivery" id="record-delivery" aria-label="戦績の登録状況" hidden>
+      <div class="record-delivery-panel">
+        <p id="record-delivery-recovered" role="status" hidden>登録が完了していない戦績があります</p>
+        <ol id="record-delivery-list"></ol>
+      </div>
+    </aside>
 
     <section class="series-screen" id="drive-screen" aria-labelledby="screen-title">
       <div class="series-scroll">
@@ -106,7 +114,7 @@
     <section class="series-screen" id="series-screen" aria-labelledby="screen-title" hidden>
       <div class="series-scroll">
         <div class="series-location">
-          <p><span>保存先</span><strong id="series-drive-path"></strong></p>
+          <p class="series-location-path"><span>保存先</span><strong id="series-drive-path"></strong></p>
           <button class="clear" id="drive-settings" type="button">保存先の設定</button>
         </div>
         <div class="series-location series-status" id="series-notice" hidden>
@@ -137,7 +145,7 @@
             <div class="series-source" id="series-source" hidden>
               <label class="series-label" for="series-source-select">引き継ぎ元</label>
               <select id="series-source-select" disabled></select>
-              <p id="series-source-summary"></p>
+              <p id="series-source-summary" role="status"></p>
             </div>
             <button class="submit series-submit" type="submit">シリーズを作成</button>
           </form>
