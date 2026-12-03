@@ -29,6 +29,17 @@ button:disabled { opacity: .58; cursor: default; }
 .drive-buttons { display: grid; gap: 6px; margin-top: 11px; }
 .drive-buttons button, .series-location button { min-height: 41px; padding-inline: 10px; border-radius: 6px; font-weight: 650; }
 .drive-buttons .submit { min-height: 45px; }
+.drive-shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 4px;
+  min-height: 44px;
+  padding-inline: 10px;
+  color: #e9d1a1;
+  font-size: .875rem;
+}
+.drive-shortcut:hover { color: #f2f4f8; }
 .drive-text-button { border: 0; background: transparent; color: var(--muted); text-decoration: underline; }
 .drive-text-button:hover { color: #f2f4f8; }
 .series-location {
