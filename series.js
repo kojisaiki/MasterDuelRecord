@@ -43,6 +43,7 @@ const hasSeriesInFolder = (() => {
   }
   let series = [];
   let folderId = null;
+  let folderAccount = null;
   let active = null;
   let busy = false;
   let listFailed = false;
@@ -59,12 +60,14 @@ const hasSeriesInFolder = (() => {
     submit.disabled = true;
     document.querySelector("#drive-settings").disabled = true;
     setNotice(message);
+    noticeText.setAttribute("data-loading", "");
     try {
       await operation();
       if (noticeText.textContent === message) setNotice("");
     } catch (error) {
       onError(error);
     } finally {
+      noticeText.removeAttribute("data-loading");
       busy = false;
       submit.disabled = listFailed;
       document.querySelector("#drive-settings").disabled = false;
@@ -73,11 +76,16 @@ const hasSeriesInFolder = (() => {
 
   async function refreshList() {
     await task("シリーズ一覧を読み込んでいます。", async () => {
-      const previous = new Map(series.map((entry) => [entry.id, entry]));
-      series = (await googleSeries.list(folderId)).map((entry) => {
-        const cached = previous.get(entry.id);
-        return cached?.major === entry.major ? Object.assign(cached, { name: entry.name }) : entry;
-      });
+      if (mockMode) {
+        await waitForMockIO();
+        series = seriesByFolder.get(folderId);
+      } else {
+        const previous = new Map(series.map((entry) => [entry.id, entry]));
+        series = (await googleSeries.list(folderId)).map((entry) => {
+          const cached = previous.get(entry.id);
+          return cached?.major === entry.major ? Object.assign(cached, { name: entry.name }) : entry;
+        });
+      }
       listFailed = false;
       renderList();
     }, (error) => {
@@ -87,6 +95,7 @@ const hasSeriesInFolder = (() => {
   }
 
   async function load(entry) {
+    if (mockMode) return waitForMockIO();
     entry.loading ??= googleSeries.read(entry.id, major)
       .then((data) => { Object.assign(entry, data); })
       .finally(() => { entry.loading = null; });
@@ -117,6 +126,7 @@ const hasSeriesInFolder = (() => {
     actions.hidden = false;
     document.dispatchEvent(new CustomEvent("series:opened", { detail: { changed, ranked: isRankedSeries(entry) } }));
     openSeriesRecord(entry);
+    recordDelivery.open(entry);
     if (updated) showStatus("データ形式を " + formatDataVersion(entry.major) + " に更新しました", true);
     title.focus({ preventScroll: true });
   }
@@ -146,7 +156,7 @@ const hasSeriesInFolder = (() => {
         if (busy || listFailed) return;
         if (mockMode && entry.major < major) {
           showSeriesMigration(entry, major, () => open(entry, true));
-        } else if (mockMode || (entry.major === major && entry.matches)) {
+        } else if (!mockMode && entry.major === major && entry.matches) {
           open(entry);
         } else if (entry.major === major) {
           task("シリーズを読み込んでいます。", async () => {
@@ -175,23 +185,29 @@ const hasSeriesInFolder = (() => {
     const selected = sourceSelect.value;
     const source = series.find((entry) => (entry.id ?? entry.name) === selected);
     if (!source) return;
-    if (!mockMode && !source.decks) {
+    if (mockMode || !source.decks) {
+      sourceSummary.setAttribute("data-loading", "");
       sourceSummary.textContent = "設定を読み込んでいます。";
       try {
         await load(source);
       } catch (error) {
-        if (sourceSelect.value === selected) sourceSummary.textContent = error.message;
+        if (sourceSelect.value === selected) {
+          sourceSummary.removeAttribute("data-loading");
+          sourceSummary.textContent = error.message;
+        }
         return;
       }
       if (sourceSelect.value !== selected) return;
     }
     const { decks, customFields } = settingsFrom(source);
     const count = Object.values(customFields).reduce((total, fields) => total + fields.length, 0);
+    sourceSummary.removeAttribute("data-loading");
     sourceSummary.textContent = "使用デッキ " + decks.own.length + "件 ・ 相手デッキ " +
       decks.opponent.length + "件 ・ カスタム項目 " + count + "件";
   }
 
   function showChooser() {
+    recordDelivery.open(null);
     form.hidden = true;
     statsScreen.hidden = true;
     actions.hidden = true;
@@ -215,11 +231,12 @@ const hasSeriesInFolder = (() => {
     showChooser();
   });
   document.addEventListener("drive:ready", (event) => {
-    const { id, path } = event.detail;
-    if (id !== folderId) {
+    const { id, path, account } = event.detail;
+    if (id !== folderId || account !== folderAccount) {
       folderId = id;
+      folderAccount = account;
       if (mockMode && !seriesByFolder.has(id)) seriesByFolder.set(id, []);
-      series = mockMode ? seriesByFolder.get(id) : [];
+      series = [];
       active = null;
       listFailed = false;
       create.reset();
@@ -229,10 +246,8 @@ const hasSeriesInFolder = (() => {
     }
     locationPath.textContent = path;
     showChooser();
-    if (!mockMode) {
-      emptyList.hidden = true;
-      refreshList();
-    }
+    emptyList.hidden = true;
+    refreshList();
   });
   reload.addEventListener("click", refreshList);
   create.addEventListener("change", (event) => {
@@ -257,17 +272,15 @@ const hasSeriesInFolder = (() => {
       sourceSelect.value = "";
       open(entry);
     };
-    if (mockMode) {
-      complete(newSeries(name, source, { type }));
-    } else {
-      task("シリーズを作成しています。", async () => {
-        if (source && !source.decks) await load(source);
-        const entry = newSeries(name, source, { type });
+    task("シリーズを作成しています。", async () => {
+      if (source && !source.decks) await load(source);
+      const entry = newSeries(name, source, { type });
+      if (!mockMode) {
         entry.id = await googleSeries.create(folderId, entry);
-        await load(entry);
-        complete(entry);
-      });
-    }
+      }
+      await load(entry);
+      complete(entry);
+    });
   });
 
   return (id) => (seriesByFolder.get(id)?.length ?? 0) > 0;

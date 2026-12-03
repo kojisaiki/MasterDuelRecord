@@ -111,7 +111,7 @@
   function openSeries() {
     screen.hidden = true;
     document.dispatchEvent(new CustomEvent("drive:ready", {
-      detail: { id: savedFolder.id, path: folderPath(savedFolder) },
+      detail: { id: savedFolder.id, path: folderPath(savedFolder), account: accountId },
     }));
   }
 
@@ -147,12 +147,14 @@
       ...retentionControls];
     for (const button of buttons) button.disabled = true;
     status.textContent = message;
+    status.setAttribute("data-loading", "");
     try {
       await operation();
       if (status.textContent === message) status.textContent = "";
     } catch (error) {
       status.textContent = error.message;
     } finally {
+      status.removeAttribute("data-loading");
       working = false;
       for (const button of buttons) button.disabled = false;
     }
@@ -194,32 +196,27 @@
     if (!await googleDrive.remember()) accessNotice("このブラウザでは接続を保持できませんでした。", false);
   }
 
-  function connectLive() {
-    perform("Google Drive に接続しています。", async () => {
-      const id = await googleDrive.connect();
-      await rememberConnection();
-      await useConnection(id);
+  connectButton.addEventListener("click", async () => {
+    await perform("Google Drive に接続しています。", async () => {
+      if (mockMode) {
+        await waitForMockIO();
+        connected = true;
+        if (savedFolder) openSeries();
+        else renderDrive();
+      } else {
+        const id = await googleDrive.connect();
+        await rememberConnection();
+        await useConnection(id);
+      }
     });
-  }
-
-  connectButton.addEventListener("click", () => {
-    if (!mockMode) {
-      connectLive();
-      return;
-    }
-    connected = true;
-    if (savedFolder) {
-      openSeries();
-    } else {
-      renderDrive();
-      pickButton.focus();
-    }
+    if (connected && !screen.hidden) pickButton.focus();
   });
   pickButton.addEventListener("click", () => {
     if (!mockMode) {
       perform("Google Drive のフォルダを選択してください。", async () => {
         const id = await googleDrive.pickFolder();
         if (!id) return;
+        status.textContent = "選択したフォルダを確認しています。";
         const selected = await googleDrive.folder(id);
         const existing = selected.record ? null : await googleDrive.recordFolder(selected, folderName);
         const destination = selected.record ? selected : existing ?? recordFolderIn(selected);
@@ -228,6 +225,7 @@
         const shared = await googleDrive.isShared(existing || selected);
         candidate = { selected, destination, shared, mode: selected.record ? "direct" : (existing ? "existing" : "create") };
         renderDrive();
+        status.textContent = "";
       });
       return;
     }
@@ -250,21 +248,20 @@
     pickButton.focus();
   });
   confirmButton.addEventListener("click", () => {
-    if (!mockMode) {
-      perform("保存先を準備しています。", async () => {
+    perform("保存先を準備しています。", async () => {
+      if (mockMode) {
+        await waitForMockIO();
+        if (candidate.mode === "create") folders.push(candidate.destination);
+        savedFolder = candidate.destination;
+      } else {
         savedFolder = candidate.mode === "create"
           ? await googleDrive.recordFolder(candidate.selected, folderName, true)
           : candidate.destination;
         googleDrive.savedLocation(savedFolder.id);
-        candidate = null;
-        openSeries();
-      });
-      return;
-    }
-    if (candidate.mode === "create") folders.push(candidate.destination);
-    savedFolder = candidate.destination;
-    candidate = null;
-    openSeries();
+      }
+      candidate = null;
+      openSeries();
+    });
   });
   byId("drive-settings").addEventListener("click", () => {
     byId("series-screen").hidden = true;
@@ -313,10 +310,12 @@
       status.textContent = "Google Drive へ接続するには、localhost または公開サイトで開いてください。";
     } else {
       status.textContent = "Google Drive の接続を準備しています。";
+      status.setAttribute("data-loading", "");
       googleDrive.prepare().then(() => perform("保存した接続を確認しています。", async () => {
         const id = await googleDrive.restore();
         if (id) await useConnection(id);
       })).catch(() => {
+        status.removeAttribute("data-loading");
         status.textContent = "Google の接続ライブラリを読み込めませんでした。ページを開き直してください。";
       });
     }
@@ -327,12 +326,15 @@
     document.addEventListener("drive:authorized", () => accessNotice("", false));
     reauthorize.addEventListener("click", async () => {
       reauthorize.disabled = true;
+      accessMessage.setAttribute("data-loading", "");
+      accessMessage.textContent = "Google Drive に再接続しています。";
       try {
         await googleDrive.connect(accountId);
         await rememberConnection();
       } catch (error) {
         accessMessage.textContent = error.message;
       } finally {
+        accessMessage.removeAttribute("data-loading");
         reauthorize.disabled = false;
       }
     });

@@ -125,7 +125,7 @@ function storageMock({ type, rows = [], files = [], existingSheet = true } = {})
     { title: "Meta", sheetId: 0 }, { title: "Decks", sheetId: 100 },
     { title: "CustomFields", sheetId: 200 }, { title: "Matches", sheetId: 300 },
   ];
-  const calls = { batches: [], creates: [], patches: [] };
+  const calls = { batches: [], creates: [], patches: [], writesBy: [], lookupsBy: [] };
   const series = runInNewContext(source + "\ngoogleSeries;", {
     googleDrive: {
       children: () => files,
@@ -140,6 +140,7 @@ function storageMock({ type, rows = [], files = [], existingSheet = true } = {})
       sheets(path, options) {
         if (path.endsWith(":batchUpdate")) {
           calls.batches.push(options.body.requests);
+          calls.writesBy.push(options.expectedAccount);
           return {};
         }
         if (path.endsWith("/values:batchGet")) {
@@ -153,6 +154,7 @@ function storageMock({ type, rows = [], files = [], existingSheet = true } = {})
           ] };
         }
         if (decodeURIComponent(path).endsWith("/values/Matches!A2:A")) {
+          calls.lookupsBy.push(options.expectedAccount);
           return { values: rows.map(([id]) => [id]) };
         }
         assert.equal(path, "spreadsheets/series-id");
@@ -218,6 +220,32 @@ test("reads rank from v1, requires it on append, and retains deduplication when 
   const values = calls.batches[0][0].appendCells.rows[0].values;
   assert.equal(values.length, 9);
   assert.equal(values[8].userEnteredValue.stringValue, "master-5");
+});
+
+test("recovers missing settings and the ranked match in a single account-scoped batch", async () => {
+  const { series, calls } = storageMock({ type: "ranked" });
+  const match = { ...original, rank: "diamond-1" };
+  await series.saveMatch({ ...entry, type: "ranked" }, match, true, {
+    account: "owner",
+    decks: [{ group: "own", deck: { id: match.ownDeck, name: "使用デッキ" } }],
+    fields: [{ id: "old", type: "checkbox", label: "確認" }],
+  });
+  const [batch] = calls.batches;
+  assert.deepEqual(Array.from(batch, ({ appendCells }) => appendCells.sheetId), [100, 200, 300]);
+  assert.equal(batch[1].appendCells.rows[0].values[0].userEnteredValue.stringValue, match.ownDeck);
+  assert.equal(batch[2].appendCells.rows[0].values[8].userEnteredValue.stringValue, match.rank);
+  assert.deepEqual(calls.lookupsBy, ["owner"]);
+  assert.deepEqual(calls.writesBy, ["owner"]);
+});
+
+test("retry skips the whole batch when the match ID already reached Sheets", async () => {
+  const { series, calls } = storageMock({ rows: [matchRow(original)] });
+  await series.saveMatch(entry, original, true, {
+    account: "owner",
+    decks: [{ group: "own", deck: { id: original.ownDeck, name: "使用デッキ" } }],
+  });
+  assert.deepEqual(calls.lookupsBy, ["owner"]);
+  assert.deepEqual(calls.batches, []);
 });
 
 test("uses the newest recorded rank by timestamp and falls back to Rookie 5 for an empty ranked series", () => {

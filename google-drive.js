@@ -53,7 +53,10 @@ const googleDrive = (() => {
     throw new Error("Google Drive に再接続してください。");
   }
 
-  async function request(base, path, { query, method = "GET", body, authorization } = {}) {
+  async function request(base, path, { query, method = "GET", body, authorization, expectedAccount } = {}) {
+    if (expectedAccount && expectedAccount !== account) {
+      throw new Error("戦績の保存先に使った Google アカウントで再接続してください。");
+    }
     const url = new URL(base + path);
     for (const [key, value] of Object.entries(query ?? {})) {
       for (const item of Array.isArray(value) ? value : [value]) url.searchParams.append(key, item);
@@ -150,6 +153,7 @@ const googleDrive = (() => {
     access = null;
     account = null;
     sessionId = null;
+    document.dispatchEvent(new Event("drive:disconnected"));
     googleSession.preference("off");
     await withStorage(() => googleSession.clear());
   }
@@ -268,6 +272,6 @@ const googleDrive = (() => {
     }
   }
 
-  return { configured, prepare, connect, restore, remember, disconnect, pickFolder, folder, recordFolder, savedLocation,
+  return { configured, get account() { return account; }, prepare, connect, restore, remember, disconnect, pickFolder, folder, recordFolder, savedLocation,
     isShared, drive, sheets, sheetsMime, appProperty, children, createFile };
 })();

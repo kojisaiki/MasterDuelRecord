@@ -17,8 +17,8 @@ const googleSeries = (() => {
   };
   const findFiles = (folder) => googleDrive.children(folder, googleDrive.sheetsMime,
     googleDrive.appProperty("mdrKind", "series"));
-  const update = (id, requests) => googleDrive.sheets(apiPath(id) + ":batchUpdate", {
-    method: "POST", body: { requests },
+  const update = (id, requests, expectedAccount) => googleDrive.sheets(apiPath(id) + ":batchUpdate", {
+    method: "POST", body: { requests }, expectedAccount,
   });
 
   function toRow(row) {
@@ -160,31 +160,38 @@ const googleSeries = (() => {
     return { type, decks: { own, opponent }, customFields, matches: [...parsed.values()] };
   }
 
-  async function saveSettings(entry) {
-    await update(entry.id, settingsRequests(entry));
+  async function saveSettings(entry, account) {
+    await update(entry.id, settingsRequests(entry), account);
   }
 
-  async function matchExists(entry, id) {
-    const { values } = await googleDrive.sheets(valuesPath(entry.id, "Matches!A2:A"));
+  async function matchExists(entry, id, expectedAccount) {
+    const { values } = await googleDrive.sheets(valuesPath(entry.id, "Matches!A2:A"), { expectedAccount });
     return values?.some(([saved]) => saved === id) ?? false;
   }
 
-  async function saveMatch(entry, match, retry) {
-    const ranked = isRankedSeries(entry);
-    if (ranked && !ranksById.has(match.rank)) throw new Error("ランクを選択してください。");
-    if (retry && await matchExists(entry, match.id)) return;
-    const row = toRow(matchRow(match, ranked));
-    await update(entry.id, [
-      { appendCells: { sheetId: sheetId.Matches, rows: [row], fields: "userEnteredValue" } },
-    ]);
+  function appendRows(id, rows) {
+    return { appendCells: { sheetId: id, rows: rows.map(toRow), fields: "userEnteredValue" } };
   }
 
-  async function changeMatch(entry, original, replacement) {
+  async function saveMatch(entry, match, retry = false, { account, decks = [], fields = [] } = {}) {
+    const ranked = isRankedSeries(entry);
+    if (ranked && !ranksById.has(match.rank)) throw new Error("ランクを選択してください。");
+    if (retry && await matchExists(entry, match.id, account)) return;
+    const requests = [];
+    if (decks.length) requests.push(appendRows(sheetId.Decks, decks.map(({ group, deck }) =>
+      [group, deck.id, deck.name, Boolean(deck.archived)])));
+    if (fields.length) requests.push(appendRows(sheetId.CustomFields, fields.map(({ id, label, type, options, archived }) =>
+      [match.ownDeck, id, label, type, JSON.stringify(options ?? []), Boolean(archived)])));
+    requests.push(appendRows(sheetId.Matches, [matchRow(match, ranked)]));
+    await update(entry.id, requests, account);
+  }
+
+  async function changeMatch(entry, original, replacement, expectedAccount) {
     const ranked = isRankedSeries(entry);
     if (ranked && replacement && !ranksById.has(replacement.rank)) throw new Error("ランクを選択してください。");
     const change = async () => {
       const { values = [] } = await googleDrive.sheets(valuesPath(entry.id, ranked ? "Matches!A:I" : "Matches!A:H"), {
-        query: { valueRenderOption: "UNFORMATTED_VALUE" },
+        query: { valueRenderOption: "UNFORMATTED_VALUE" }, expectedAccount,
       });
       verifyMatchHeader(values[0], ranked);
       const indexes = [];
@@ -208,7 +215,7 @@ const googleSeries = (() => {
         startColumnIndex: replacement ? 3 : 0, endColumnIndex: headers.Matches.length + Number(ranked) };
       await update(entry.id, [{ updateCells: {
         range, rows: replacement ? [toRow(matchAnswers(replacement, ranked))] : [], fields: "userEnteredValue",
-      } }]);
+      } }], expectedAccount);
     };
 
     if (navigator.locks) await navigator.locks.request("match-history:" + entry.id, change);

@@ -15,7 +15,7 @@ const files = [
   "manifest.webmanifest", "icon-192.png", "icon-512.png", "app-viewport.js",
   "style.css", "drive.css", "series.css", "stats.css", "migration.css",
   "google-config.js", "google-session.js", "google-drive.js", "google-series.js", "drive.js", "series.js", "series-types.js", "record.js",
-  "stats.js", "migration.js",
+  "record-delivery.js", "stats.js", "migration.js",
 ];
 const output = new URL("./dist/", import.meta.url);
 const stylesheetVersions = new Map(await Promise.all(files.filter((file) => file.endsWith(".css")).map(async (file) => {

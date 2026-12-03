@@ -358,8 +358,11 @@
     historyMessage.focus();
     try {
       if (!mockMode) {
-        if (replacement) await saveRecordSettings(entry);
-        await googleSeries.changeMatch(entry, original, replacement);
+        const account = googleDrive.account;
+        await recordDelivery.write(entry, account, async () => {
+          if (replacement) await saveRecordSettings(entry, account);
+          await googleSeries.changeMatch(entry, original, replacement, account);
+        });
       }
       entry.matches.splice(index, 1, ...(replacement ? [replacement] : []));
       historyDialog.close();
@@ -491,6 +494,9 @@
   }
 
   toggle.addEventListener("click", () => showStatsScreen(screen.hidden));
+  document.addEventListener("record:saved", () => {
+    if (!screen.hidden) renderStats();
+  });
   document.addEventListener("series:opened", (event) => {
     showStatsScreen(false);
     const { changed, ranked } = event.detail;
